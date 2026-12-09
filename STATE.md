@@ -8,28 +8,27 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- Docs created; GUI flow, stack, local-web-app decision, and hosted-service direction recorded in PLAN. Next: Phase 0 scaffold, and investigate how each service publishes its songbook.
+- All services investigated. No browser needed. Next: Phase 0 scaffold; get a YouTube API key.
 
 ## Phase 0: Setup
-- [x] Choose direction: TypeScript/Node + headless browser (Playwright or Puppeteer), web GUI
+- [x] Choose direction: TypeScript/Node, local web GUI; headless browser only if a service needs it
 - [ ] Scaffold server, web UI, shared types (Song, Adapter, Result)
 - [ ] Test runner, lint, format
-- [ ] Playwright with permanent profile
+- [-] Playwright with permanent profile (not needed so far; see PLAN Decisions)
 
 ## Phase 1: One song
 - [ ] MusicBrainz resolver
 - [ ] GUI: search and confirm song
-- [ ] Investigate services
+- [x] Investigate services
+  - [x] Baby Ketten Klub — JSON API, two songbooks (see PLAN Lessons)
+  - [x] Punchbowl Social — same platform as Voicebox, own org id (see PLAN Lessons)
+  - [x] Voicebox Lounge — JSON API, per-song links (see PLAN Lessons)
+  - [x] KaraFun — server-rendered HTML search, per-song URLs (see PLAN Lessons)
+  - [x] YouTube — Data API v3 search, key required; untested live (see PLAN Lessons)
+- [ ] Adapters (order: Baby Ketten, Voicebox/Punchbowl platform, KaraFun, YouTube)
   - [ ] Baby Ketten Klub
-  - [ ] Punchbowl Social
-  - [ ] Voicebox Lounge
+  - [ ] Voicebox Lounge + Punchbowl Social (one platform adapter, two configs)
   - [ ] KaraFun
-  - [ ] YouTube
-- [ ] Adapters
-  - [ ] KaraFun
-  - [ ] Baby Ketten Klub
-  - [ ] Punchbowl Social
-  - [ ] Voicebox Lounge
   - [ ] YouTube
 - [ ] GUI: streamed results with accept/reject, final summary
 - [ ] Store confirmations
@@ -44,4 +43,4 @@ _Last updated: 2026-12-09_
 
 ## Blockers
 
-None.
+- YouTube adapter needs an API key (Google Cloud project with YouTube Data API v3 enabled).

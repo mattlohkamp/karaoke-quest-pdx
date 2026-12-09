@@ -19,20 +19,20 @@ Phase 1 handles one song at a time. Phase 2 handles a list and shows a table: on
 2. **Resolve.** The app queries MusicBrainz and shows candidate songs (title, artist, year, maybe album).
 3. **Confirm song.** The user picks the right one, or refines the search.
 4. **Check services.** The app queries every service in parallel. Each service's result appears as soon as it's ready. Don't wait for the slowest one.
-5. **Confirm matches.** For each service, the user accepts or rejects the hits found (`yes` / `maybe`). Rejecting a hit marks that service `no` for this song.
+5. **Confirm matches.** For each service, the user accepts or rejects the hits found (`yes` / `maybe`). Rejecting every hit marks that service `no` for this song. When a service has several versions of the song (several YouTube videos, a karaoke brand's version vs another's), the user can mark one as **preferred**. Other accepted versions are kept as fallbacks.
 6. **Result.** A final status per service, with links to the confirmed entries.
 
 ## Services
 
 | Service | Kind | Notes to investigate |
 |---|---|---|
-| Baby Ketten Klub | Portland venue, private rooms | Where is the songbook published? Which vendor runs it? Searchable or a static list? |
-| Punchbowl Social | Venue chain (Portland location) | Is the songbook per location or chain-wide? Which vendor? |
-| Voicebox Lounge | Portland venue, private rooms | Online songbook? Search endpoint? |
-| KaraFun | Online catalog and app | Public catalog search on karafun.com. Check for a JSON endpoint behind the search UI. |
-| YouTube | Video search | No canonical catalog. Search `"<artist> <title> karaoke"` and judge the results. Data API needs a key and has quotas. |
+| Baby Ketten Klub | Portland venue: main room + private rooms | **Investigated 2026-12-09.** Public JSON API, no browser needed. Two songbooks: `public` and `private`. See *Lessons*. |
+| Punchbowl Social | Venue chain (Portland location) | **Investigated 2026-12-09.** Same platform as Voicebox (pbs-karaoke.com), different org id. See *Lessons*. Per-location catalog vs chain-wide still unknown. |
+| Voicebox Lounge | Portland venue, private rooms | **Investigated 2026-12-09.** Public JSON API (vbsongs.com), no browser needed. Song IDs give per-song links. See *Lessons*. |
+| KaraFun | Online catalog and app | **Investigated 2026-12-09.** Server-rendered HTML search, parse with plain HTTP; no browser needed. Stable per-song URLs. See *Lessons*. |
+| YouTube | Video search | **Decided 2026-12-09:** YouTube Data API v3 search only. Needs an API key. Not yet tested against the live API. See *Lessons*. |
 
-Several venues may use the same songbook vendor. If so, build one adapter for that vendor and configure it per venue.
+Several venues may use the same songbook vendor. If so, build one adapter for that vendor and configure it per venue. **Confirmed:** Voicebox and Punchbowl share one platform. One adapter, configured with `{ host, organization }` per venue.
 
 ## Architecture
 
@@ -50,7 +50,8 @@ GUI (browser) ⇄ local Node server
 - **Adapter** interface: `check(song) → Result`. Each adapter is independent and safe to run in parallel. Prefer plain HTTP/JSON. Use the headless browser only when a page needs it.
 - **Result**: `{ service, status: yes | no | maybe | error, hits: [{ title, artist, url? }], note? }`.
   - `yes` = confident match. `maybe` = a fuzzy or partial match. `no` = searched and not found. `error` = the check itself failed.
-  - After sign-off, each result also carries `confirmed: accepted | rejected | pending`.
+  - After sign-off, each **hit** carries `confirmed: accepted | rejected | pending`, and at most one accepted hit per service is `preferred`.
+  - Display: the preferred hit's link comes first; the other accepted hits are listed after it as alternatives. If the preferred link goes dead (e.g. a YouTube video is taken down), the alternatives are still there to pick from. Details (dead-link checks, auto-promotion of the next alternative, re-searching) are deferred.
 - **Matching:** normalize case, punctuation, diacritics, "&"/"and", "feat." suffixes, parentheticals like "(Remastered)". Compare title and artist together. A title-only hit by a different artist is not `yes`.
 - **Cache:** songbooks that are static lists should be fetched once and cached locally with a timestamp. Don't hit venue sites once per song.
 - **Store:** save confirmed songs and accepted/rejected matches locally (JSON file or SQLite), so the user doesn't sign off on the same thing twice. Also gives a starting point for Phase 2 lists.
@@ -59,21 +60,22 @@ GUI (browser) ⇄ local Node server
 ## Open decisions
 
 - **Frontend framework.** React or Svelte (or plain). Low stakes; pick at scaffold time.
-- **YouTube approach.** Data API (key, quota) or scraping the search page (brittle, may break ToS).
 - **Store format.** JSON file vs SQLite.
+- **Services with more than one songbook** (e.g. Baby Ketten public vs private rooms). One column with per-songbook detail, or one column per songbook? Leaning: one column, status = best of the two, detail shows which songbook(s) have it.
 
 ## Phases
 
 ### Phase 0: Setup
 - Scaffold TypeScript monorepo or single package: server, web UI, shared types (Song, Adapter, Result).
 - Test runner, lint, format.
-- Playwright set up with the permanent profile (see *Lessons*).
+- No Playwright for now: every service answers plain HTTP (see *Decisions*). If one ever needs a browser, set it up with the permanent profile (see *Lessons*).
+- `.env` (git-ignored) for `YOUTUBE_API_KEY`.
 
 ### Phase 1: One song
 1. MusicBrainz resolver: free-text search → ranked candidates.
 2. GUI: search box, candidate list, confirm song.
 3. Investigate each service. Record how its songbook is reached (API, JSON endpoint, HTML, PDF, needs JS) in *Lessons*.
-4. Adapters, simplest first. Probably KaraFun, then the venues, then YouTube.
+4. Adapters, simplest first: Baby Ketten, then the Voicebox/Punchbowl platform adapter, then KaraFun, then YouTube.
 5. GUI: per-service results streaming in, with accept/reject on each hit, then a final summary with links.
 6. Store confirmations.
 7. Tests with recorded fixtures (saved responses), so tests don't hit live sites.
@@ -107,11 +109,65 @@ Not being built now, but avoid choices that block it:
 
 - **2026-12-09: GUI with two sign-off steps.** The user confirms the MusicBrainz resolution, then confirms each service's matches. Automated matching is a suggestion, not the final answer.
 - **2026-12-09: Local web app for the GUI.** A Node server on localhost serves a page opened in the user's browser. Reasons: results are mostly links (clickable, can preview YouTube inline); same language as the scrapers; cross-platform with no packaging; the Phase 2 table is easy in HTML; and it leaves room for a hosted version. Trade-off: two steps to launch (start server, open tab); fix with a launch script. A desktop wrapper can come later without a rewrite.
+- **2026-12-09: Preferred version + fallbacks.** When a service has several versions of a song, the user picks a preferred one, linked first. Other accepted versions stay as fallbacks in case the preferred one disappears. Most useful for YouTube, where videos get taken down. Implementation details deferred.
+- **2026-12-09: YouTube via the official Data API, search only.** No scraping YouTube pages. We only list candidate videos; we never load individual video pages. The user opens videos themselves.
+- **2026-12-09: No headless browser needed so far.** All four non-YouTube services answer plain HTTP (three JSON APIs, KaraFun HTML). Keep Playwright out of Phase 0 setup; add it only if a service later needs it.
 - **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see *Future direction*.
 - **2026-12-09: Scraping is expected.** Plan for a headless browser. Starting suggestion: TypeScript/Node + Playwright or Puppeteer. Not a hard rule.
 
 ## Lessons
 
 _Record anything non-obvious here: service quirks, dead ends, things that broke._
+
+- **Baby Ketten Klub (investigated 2026-12-09):**
+  - **API:** `GET https://babyketten.com/v1/search?q=<text>&f=<artist|title>&l=<public|private>&page=<n>&page_size=<n>` returns JSON `{ data: [{ artist, title, brand }], pagination: { page, page_size, total_count, total_pages, has_next, has_previous } }`. Plain HTTP, no auth, no browser.
+  - `f` defaults to `artist`. There's no combined field: `q=springsteen dancing` returns nothing. Matching is a case-insensitive substring on the one field.
+  - `page_size=100` is accepted. Default is 20.
+  - **Two songbooks:** `l=public` (main room) and `l=private` (private rooms). They differ slightly: "dancing in the dark" has 5 hits in public and 6 in private. Check both.
+  - **Data format:** all lowercase. Artist is "last, first" (`springsteen, bruce`); bands are as-is (`rihanna`). Some titles carry notes in parentheses: `sailing to philadelphia (with mark knofler)` (sic). `brand` has been empty in every result seen.
+  - **Search strategy:** query by title (`f=title`, small result set), then filter by artist on our side, normalizing "Bruce Springsteen" ↔ "springsteen, bruce". Fall back to an artist search if the title search misses (title spelled differently).
+  - **Links:** the new search app (`https://babyketten.com/or/search`, a Preact app) reads `q`, `f`, `l` from the URL, so `https://babyketten.com/or/search?q=<title>&f=title&l=public` opens a pre-filled search. That's the best link for the newer site. There is no per-song page on it.
+  - **Old site** `book.babyketten.com` still works: `POST bkksearch.php` with form fields `search=search&type=<artist|title>&keywords=<text>[&db=private]` returns a JSON array of the same rows. It has a per-song page: `https://book.babyketten.com/info.html?artist=<artist>&title=<title>` (values in BKK's lowercase format). Prefer the `/v1` API; keep the old site as a fallback.
+  - The `/or/` path suggests per-location songbooks (Oregon). If BKK opens other locations, the `l` values or path may change.
+
+- **Voicebox + Punchbowl share one songbook platform (2026-12-09):**
+  - Same API paths, same JSON shape, same song IDs, and both sites serve the identical app bundle (`/new/assets/index-BVpUMcxz.js`). Song 2012 is Springsteen's "Dancing In The Dark" on both.
+  - Venues differ only by **host** and **organization id**:
+    - Voicebox: host `vbsongs.com` (also `old.vbsongs.com`), org `d00d11e681934f4688fdce9cebd5afce`.
+    - Punchbowl: host `pbs-karaoke.com`, org `9cc5d9e233cf44a09e1075432dfc54f6`.
+  - Any host answers for any org: the **org decides the catalog**, not the host. Use each venue's own host anyway, so links match its site.
+  - **Catalogs differ per org.** Punchbowl's is smaller: query `love` → Punchbowl 2,229, Voicebox 2,432; `the` → 9,843 vs 9,944. So a song can be at one and not the other; always query with the right org.
+  - **A wrong org fails silently.** A made-up org id (all zeros) returns a near-full catalog (`love` → 2,433), not an error. An org typo would quietly report songs the venue doesn't have. Keep org ids in config with a test that pins a known difference.
+  - Unknown: whether Punchbowl's org is chain-wide or Portland-only. The search page gave no location choice.
+  - Punchbowl links: `https://pbs-karaoke.com/song/<id>` and `https://pbs-karaoke.com/search?q=<text>` (same app routes as Voicebox; not yet verified in a browser).
+  - Details of the API, from the Voicebox investigation, follow.
+
+- **Voicebox (investigated 2026-12-09):**
+  - **API:** `GET https://vbsongs.com/api/v1/songs/search?organization=d00d11e681934f4688fdce9cebd5afce&query=<text>&per_page=100&page=<n>` returns JSON `{ query, page, per_page, total_pages, total_entries, songs: [{ id, title, artist, language, added_on, *_photo_url, streaming? }] }`. `old.vbsongs.com` serves the same API (Voicebox's site still embeds the old host).
+  - `organization` is **required** (no results without it); it identifies Voicebox. vbsongs.com is a vendor platform, so other venues may use it with a different org id.
+  - `session` is **not required**. The site sends a random UUID; leave it off.
+  - **Query matches across artist and title together:** `springsteen dancing` returns exactly the Springsteen "Dancing In The Dark". So search `"<artist> <title>"` first, and fall back to title alone.
+  - **Data format:** title in normal case; artist is "Last, First" (`Springsteen, Bruce`), like BKK.
+  - `streaming: true` appears on some songs (33 of 100 for "james") and is absent on others. Meaning unknown: maybe a newer streamed track vs a local file. Record it with the hit; don't treat it as availability.
+  - `search_autocomplete?organization=…&query=…` returns artist suggestions with popularity counts. Not needed for us.
+  - **Links:** the songbook app (React, `vbsongs.com/new/…`) has routes `/song/:id` and `/search?q=<text>`, so `https://vbsongs.com/song/<id>` is the per-song link and `https://vbsongs.com/search?q=<text>` a search link. **Not yet verified in a browser:** the app may need the Voicebox org context (embed parameter or cookie) for these links to show Voicebox's catalog.
+  - Public page: `https://voiceboxkaraoke.com/songs-playlists/` embeds `https://old.vbsongs.com/new_songs?embed=website&css=…` in an iframe.
+
+- **KaraFun (investigated 2026-12-09):**
+  - **Search:** `GET https://www.karafun.com/search/?query=<text>` returns full server-rendered HTML (~115 KB). No JSON API found; none needed. Parse the HTML with plain HTTP + an HTML parser (e.g. cheerio). No browser.
+  - **Result rows:** each song is a `div.song` block containing two links: the song (`https://www.karafun.com/karaoke/<artist-slug>/<song-slug>/`, text = title) and the artist (`.../karaoke/<artist-slug>/`, text = artist name). The "Karaoke" section listed ~40 rows for "dancing in the dark". No pagination seen; the page also has filter buttons (`filter=battle|suggestions|artists`) we don't need.
+  - **Combined query works:** `springsteen dancing in the dark` puts the right song first, but also returns loosely related songs. Always filter by artist and title on our side.
+  - **Links:** the song URL itself is the per-song page and the link to use: `https://www.karafun.com/karaoke/bruce-springsteen/dancing-in-the-dark/`. The song page embeds a numeric id (11297 for that song) and has `og:title` "Karaoke Dancing in the Dark - Video with Lyrics - Bruce Springsteen".
+  - **Versions:** one artist can have several versions (`dancing-in-the-dark/` and `dancing-in-the-dark-live-barcelona/`). Fits the preferred-version model.
+  - **Artist label quirks:** artist link text can carry extras: `Rihanna (Home)`, `Jessy & Micky Modelle` under slug `jessy`. Match on the normalized label and slug, not exact text. Watch character encoding (non-ASCII names like `Jørgen Dahl Moe`); decode the page as UTF-8.
+  - **robots.txt:** blocks a list of named AI crawlers (ClaudeBot, GPTBot, …) from the whole site. For other agents, `/search/` and `/karaoke/` are allowed; `Content-Signal: search=yes, ai-input=yes, ai-train=no`. The app should send its own User-Agent (not an AI crawler's) and rate-limit. Cache song lookups.
+
+- **YouTube (decided 2026-12-09; from API docs, not yet tested live):**
+  - **Call:** `GET https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=<artist> <title> karaoke&maxResults=25&key=<API_KEY>`. Returns `items[].id.videoId` and `items[].snippet.{ title, channelTitle, publishedAt, thumbnails }`. `maxResults` goes up to 50.
+  - **Link:** `https://www.youtube.com/watch?v=<videoId>`. Don't fetch the video page.
+  - **Quota:** default 10,000 units/day per Google Cloud project; `search.list` costs 100 units → ~100 searches/day. Cache results per song. A hosted version would share one quota across all users, so the cache matters more there.
+  - **No canonical catalog:** every result is at best `maybe` until the user accepts it. Rank by title containing artist + title + "karaoke"/"instrumental"/"lyrics"; channel names of known karaoke producers could boost confidence (collect them as we go). This is where preferred version + fallbacks matters most.
+  - **API key:** read from an environment variable (e.g. `YOUTUBE_API_KEY`, via a git-ignored `.env`). Never commit it. With no key, the YouTube adapter returns `error` with a clear note; the other services still work.
+  - Optional later: `videos.list` (1 unit) for duration or embeddability. Not needed now.
 
 - **Headless browsers on this machine (2026-12-09):** Any Playwright/Puppeteer use (adapters, tests, scripts, subagents) must use the one permanent profile `%USERPROFILE%\.cache\botb-chrome-profile` (Playwright `launchPersistentContext`, Puppeteer `userDataDir`). Never use a temporary or default profile. Launch one browser at a time and reuse it across all adapters and a whole batch; this means adapters share a single browser instance rather than each launching their own. New profiles trigger Windows sign-in checks, and 10 failures lock the account. Prefer plain HTTP/JSON over a browser whenever possible.

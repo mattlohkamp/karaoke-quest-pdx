@@ -8,19 +8,25 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- GUI: `npm run gui` (http://localhost:5178/): search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). The user saved a song through it 2026-12-09, so the check flow works in a browser. **Results** tab (`#results`): all saved rows as a table, sort/filter; built 2026-12-09, not yet seen in a browser. Next: fix what turns up; then store confirmations.
+- GUI: `npm run gui` (http://localhost:5178/): search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). The user has saved songs through it, so the check flow works in a browser.
+- **Results** tab (`#results`): all saved rows as a table; sort by any column, text filter with ✕/Esc to clear, per-service status filter, latest check per song. Built 2026-12-09; Claude hasn't seen it rendered (Claude in Chrome wasn't connected).
+- Statuses: `yes` / `maybe` / `unavailable` (listed but not singable yet: KaraFun "Not yet available") / `no` / `error`.
+- Nav shows today's API usage (`out/usage.json`, per Pacific day): YouTube searches and units of 10,000, MusicBrainz requests and rate-limited count. The first day (2026-12-09) only counts from 11:35 AM PT, so it says "since 11:35 AM".
 
-## Handoff (2026-12-09)
+## Handoff (2026-12-09, end of session)
 
-Project renamed karaoke-quest → **karaoke-quest-pdx** (README, package.json, User-Agent, GitHub repo, and the local folder, now `D:\work\projects\karaoke-quest-pdx`). Claude Code session history doesn't follow a folder rename, so start from this file and PLAN.md.
+Start a session by double-clicking `start-claude.bat` (git pull, claude update, claude). Claude Code session history doesn't follow the folder rename (karaoke-quest → karaoke-quest-pdx), so start from this file and PLAN.md.
 
-Start a session by double-clicking `start-claude.bat` (git pull, claude update, claude).
+Setup that's done: GitHub repo `mattlohkamp/karaoke-quest-pdx` (pushes go through the Bitwarden SSH agent and may ask for approval); Google Cloud project `karaoke-quest-pdx` with a YouTube Data API v3 key in the local `.env` (git-ignored; on another PC, make a key the same way or copy `.env` over).
 
-Next session, in order:
-1. ~~GitHub~~ Done 2026-12-09: repo renamed to `mattlohkamp/karaoke-quest-pdx` (public), `origin` = `git@github.com:mattlohkamp/karaoke-quest-pdx.git`, `main` pushed. Git uses Windows OpenSSH (`core.sshCommand`, global) so SSH auth goes through the Bitwarden SSH agent (key "GitHub (mattlohkamp)"); pushes may ask for approval in Bitwarden.
-2. ~~YouTube API key~~ Done 2026-12-09: Google Cloud project `karaoke-quest-pdx`, YouTube Data API v3 enabled, key in the local `.env` (git-ignored; on another PC, create a key the same way or copy `.env` over).
-3. ~~Test the YouTube checker live~~ Done 2026-12-09: worked unchanged on 3 songs (see PLAN Lessons → YouTube).
-4. ~~GUI (Phase 1)~~ Built 2026-12-09; the user has saved a song with it. Results table added; check it in a browser.
+Open questions for the user:
+- **User-Agent contact:** MusicBrainz asks for `AppName/version ( contact )`; ours is `karaoke-quest-pdx/0.1`. Adding the GitHub repo URL would satisfy it, but the header goes to every service. Undecided.
+- **Exact YouTube quota from Google:** needs a service account (API keys can't read Cloud Monitoring). The user decided 2026-12-09 it's too complicated for now; local counter + console is enough. Revisit for a hosted version.
+
+Next, in order:
+1. Look at the Results tab in a browser and fix what turns up.
+2. Store confirmations (Phase 1). Remember: YouTube stores no API data (PLAN Decisions), only the verdict and a search link.
+3. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
 ## Phase 0: Setup
 - [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)

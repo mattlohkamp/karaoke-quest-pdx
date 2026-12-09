@@ -15,7 +15,7 @@ _Last updated: 2026-12-09_
 Project renamed karaoke-quest → **karaoke-quest-pdx** (README, package.json, User-Agent). The folder and the GitHub repo are being renamed to match; Claude Code session history doesn't follow a folder rename, so start from this file and PLAN.md.
 
 Next session, in order:
-1. Check `git remote -v` points at `https://github.com/mattlohkamp/karaoke-quest-pdx.git`, and whether local commits are pushed.
+1. GitHub: the GitHub CLI (`gh`) was being installed via winget (waiting on an admin prompt). Once `gh auth login` is done (user runs it; it's interactive): `gh repo rename karaoke-quest-pdx` (renames on GitHub and updates `origin`), check `git remote -v` shows `https://github.com/mattlohkamp/karaoke-quest-pdx.git`, then push `main` (only the initial commit was on GitHub as of 2026-12-09; the user OK'd pushing).
 2. YouTube API key: Google Cloud project `karaoke-quest-pdx` → enable YouTube Data API v3 → Credentials → API key (restrict it to that API) → paste into `.env` as `YOUTUBE_API_KEY=` (template: `.env.example`).
 3. Test the YouTube checker live: `npm start -- --auto "Jolene" "Dolly Parton"`. It's written from the API docs and never run against the real API; adjust `src/services/youtube.ts` and PLAN Lessons → YouTube with what you find.
 4. Then: GUI (Phase 1).

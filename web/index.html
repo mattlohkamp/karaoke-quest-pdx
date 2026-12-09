@@ -6,14 +6,19 @@
   <title>karaoke-quest-pdx</title>
   <link rel="stylesheet" href="/app.css">
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/results.js"></script>
 </head>
 <body>
   <header>
     <h1>karaoke-quest-pdx</h1>
     <p>Can I sing it in Portland?</p>
+    <nav>
+      <a href="#" data-view="check">Check a song</a>
+      <a href="#results" data-view="results">Results</a>
+    </nav>
   </header>
 
-  <main>
+  <main id="view-check">
     <section id="search">
       <form id="search-form" autocomplete="off">
         <label>Song title <input name="title" required placeholder="Jolene"></label>
@@ -44,7 +49,23 @@
       <table id="summary-table"></table>
       <p id="summary-file" class="hint"></p>
       <button id="again" type="button">Check another song</button>
+      <a href="#results">See all results</a>
     </section>
+  </main>
+
+  <main id="view-results" hidden>
+    <div class="table-tools">
+      <label>Filter <input id="filter" type="search" placeholder="song, artist, date…"></label>
+      <label class="check"><input id="latest" type="checkbox" checked> Latest check per song only</label>
+      <button id="reload" type="button">Reload</button>
+      <span id="count" class="hint" role="status"></span>
+    </div>
+    <div class="table-wrap">
+      <table id="results-table" class="results-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </main>
 </body>
 </html>

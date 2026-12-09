@@ -225,6 +225,7 @@ function showSummary(row, file) {
 $("#again").addEventListener("click", () => {
   show("#summary", false);
   $("#search-form").reset();
+  location.hash = "";
   $("#search-form input[name=title]").focus();
 });
 

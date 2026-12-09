@@ -24,6 +24,8 @@ Needs Node 23.6+. Run `npm install` once.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
 4. Save.
 
+**Results** (the tab at the top, or http://localhost:5178/#results) shows everything saved as a table: click a column header to sort, type to filter, pick a status under a service to show only those. By default only the latest check of each song is shown.
+
 **On the command line:**
 
 ```

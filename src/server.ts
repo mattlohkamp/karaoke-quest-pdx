@@ -6,6 +6,7 @@
 //   GET  /api/songs?title=&artist=             MusicBrainz candidates
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done"
 //   POST /api/save  { input, song, finals }    append the CSV row; returns { file, row }
+//   GET  /api/results                          every saved row (all out/results*.csv files)
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
-import { buildRow, fillDerived, runCheck, writeCsv, type Final } from "./core/report.ts";
+import { buildRow, fillDerived, readResults, runCheck, writeCsv, type Final } from "./core/report.ts";
 import { isDerived, type Checker, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,6 +27,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
+  "/results.js": ["results.js", "text/javascript; charset=utf-8"],
 };
 
 function send(res: ServerResponse, code: number, body: string, type = "application/json; charset=utf-8") {
@@ -107,6 +109,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const file = writeCsv(row);
     return json(res, 200, { file: relative(ROOT, file), row });
   }
+
+  if (req.method === "GET" && path === "/api/results") return json(res, 200, readResults());
 
   json(res, 404, { error: "not found" });
 }

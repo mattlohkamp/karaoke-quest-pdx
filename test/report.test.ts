@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRow, fillDerived, writeCsv, type Final } from "../src/core/report.ts";
+import { buildRow, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
+import { parseCsv } from "../src/core/csv.ts";
 import type { Hit, Service } from "../src/core/types.ts";
 
 const hit = (url: string): Hit => ({ title: "Jolene", artist: "Dolly Parton", url, match: "yes", score: 8 });
@@ -65,4 +66,22 @@ test("buildRow: an unavailable song links the service's search", () => {
   assert.equal(row.karafun, "unavailable");
   assert.equal(row.karafun_url, "https://kf/search?q=x");
   assert.equal(row.hallway, "unavailable");
+});
+
+test("parseCsv: quotes, commas, doubled quotes, newlines, CRLF", () => {
+  assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi"""\n"two\nlines",\n'), [["a", "b"], ["x, y", 'say "hi"'], ["two\nlines", ""]]);
+});
+
+test("readResults: reads every results*.csv, round-trips writeCsv", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  try {
+    writeCsv({ a: "1", b: "x, y" }, dir);
+    writeCsv({ a: "2", c: "new column" }, dir); // header differs → second file
+    const rows = readResults(dir);
+    assert.equal(rows.length, 2);
+    assert.deepEqual({ a: rows[0].a, b: rows[0].b }, { a: "1", b: "x, y" });
+    assert.equal(rows[1].c, "new column");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

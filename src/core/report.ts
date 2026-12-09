@@ -1,8 +1,9 @@
 // What gets saved after the user signs off: one CSV row per song. Shared by the CLI and the GUI server.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseCsvObjects } from "./csv.ts";
 import { isDerived, type Checker, type Hit, type Result, type Service, type Song, type Status } from "./types.ts";
 
 export const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
@@ -72,4 +73,14 @@ export function writeCsv(row: Record<string, string>, outDir = OUT_DIR): string 
   if (!existsSync(file)) appendFileSync(file, header + "\n");
   appendFileSync(file, Object.values(row).map(csvCell).join(",") + "\n");
   return file;
+}
+
+/** Every saved row from out/results*.csv (files started when the columns changed included), oldest file first. */
+export function readResults(outDir = OUT_DIR): Record<string, string>[] {
+  if (!existsSync(outDir)) return [];
+  return readdirSync(outDir)
+    .filter((f) => /^results.*\.csv$/.test(f))
+    // results.csv is the original; results-<timestamp>.csv files were started later, in time order.
+    .sort((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
+    .flatMap((f) => parseCsvObjects(readFileSync(join(outDir, f), "utf8")).map((r) => ({ ...r, file: f })));
 }

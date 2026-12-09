@@ -55,7 +55,12 @@
 
   <main id="view-results" hidden>
     <div class="table-tools">
-      <label>Filter <input id="filter" type="search" placeholder="song, artist, date…"></label>
+      <label>Filter
+        <span class="search-box">
+          <input id="filter" type="search" placeholder="song, artist, date…">
+          <button id="filter-clear" type="button" class="clear" aria-label="Clear filter" title="Clear filter (Esc)" hidden>✕</button>
+        </span>
+      </label>
       <label class="check"><input id="latest" type="checkbox" checked> Latest check per song only</label>
       <button id="reload" type="button">Reload</button>
       <span id="count" class="hint" role="status"></span>

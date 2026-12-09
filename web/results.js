@@ -135,7 +135,18 @@ $("#results-table").addEventListener("change", (e) => {
   statusFilter[s.dataset.status] = s.value;
   renderBody();
 });
-$("#filter").addEventListener("input", renderBody);
+function onFilter() {
+  $("#filter-clear").hidden = !$("#filter").value;
+  renderBody();
+}
+function clearFilter() {
+  $("#filter").value = "";
+  onFilter();
+  $("#filter").focus();
+}
+$("#filter").addEventListener("input", onFilter);
+$("#filter").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#filter").value) { e.preventDefault(); clearFilter(); } });
+$("#filter-clear").addEventListener("click", clearFilter);
 $("#latest").addEventListener("change", renderBody);
 $("#reload").addEventListener("click", load);
 

@@ -122,8 +122,9 @@ nav a.current { color: var(--accent); border-bottom-color: var(--accent); font-w
 #view-results { max-width: none; }
 .table-tools { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; margin: 1rem 0 0.75rem; }
 .table-tools label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
+.search-box { position: relative; display: inline-flex; align-items: center; }
 .table-tools input[type=search] {
-  font: inherit; padding: 0.35rem 0.55rem; width: 18rem; max-width: 100%;
+  font: inherit; padding: 0.35rem 2rem 0.35rem 0.55rem; width: 18rem; max-width: 100%;
   border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text);
 }
 .table-tools input[type=checkbox] { accent-color: var(--accent); }
@@ -139,3 +140,11 @@ nav a.current { color: var(--accent); border-bottom-color: var(--accent); font-w
 .results-table select { font: inherit; font-size: 0.85rem; padding: 0.15rem 0.25rem; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); }
 .results-table a { text-decoration: none; }
 .nowrap { white-space: nowrap; }
+.table-tools input[type=search]::-webkit-search-cancel-button { display: none; } /* our own ✕ instead */
+.search-box .clear {
+  position: absolute; right: 0.3rem;
+  width: 1.4rem; height: 1.4rem; padding: 0; border: none; border-radius: 50%;
+  background: none; color: var(--muted); font-size: 0.85rem; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.search-box .clear:hover { background: var(--on); color: var(--accent); }

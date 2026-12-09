@@ -30,6 +30,8 @@ Phase 1 handles one song at a time. Phase 2 handles a list and shows a table: on
 | Punchbowl Social | Venue chain (Portland location) | **Investigated 2026-12-09.** Same platform as Voicebox (pbs-karaoke.com), different org id. See *Lessons*. Per-location catalog vs chain-wide still unknown. |
 | Voicebox Lounge | Portland venue, private rooms | **Investigated 2026-12-09.** Public JSON API (vbsongs.com), no browser needed. Song IDs give per-song links. See *Lessons*. |
 | KaraFun | Online catalog and app | **Investigated 2026-12-09.** Server-rendered HTML search, parse with plain HTTP; no browser needed. Stable per-song URLs. See *Lessons*. |
+| Capitol | Portland karaoke bar | **Investigated 2026-12-09, blocked.** Karanook songbook platform with a JSON search API, but the API host has no DNS records right now. See *Lessons*. |
+| Hallway PDX | Portland venue, private bookings | **Uses KaraFun (per user, 2026-12-09).** No adapter of its own: copies KaraFun's result. Booking page: `https://www.hallwaypdx.com/appointments`. |
 | YouTube | Video search | **Decided 2026-12-09:** YouTube Data API v3 search only. Needs an API key. Not yet tested against the live API. See *Lessons*. |
 
 Several venues may use the same songbook vendor. If so, build one adapter for that vendor and configure it per venue. **Confirmed:** Voicebox and Punchbowl share one platform. One adapter, configured with `{ host, organization }` per venue.
@@ -52,6 +54,7 @@ GUI (browser) ⇄ local Node server
   - `yes` = confident match. `maybe` = a fuzzy or partial match. `no` = searched and not found. `error` = the check itself failed.
   - After sign-off, each **hit** carries `confirmed: accepted | rejected | pending`, and at most one accepted hit per service is `preferred`.
   - Display: the preferred hit's link comes first; the other accepted hits are listed after it as alternatives. If the preferred link goes dead (e.g. a YouTube video is taken down), the alternatives are still there to pick from. Details (dead-link checks, auto-promotion of the next alternative, re-searching) are deferred.
+- **Derived services:** a venue that runs another service's catalog (Hallway PDX runs KaraFun) is configured as `{ id, name, sameAs: "karafun", url? }`. It makes no requests: its result is a copy of the source service's result, labeled with the venue's name, with the same song links. Sign-off follows the source too: accepting a KaraFun hit accepts it for Hallway. It still gets its own column in the table, since users think in venues.
 - **Matching:** normalize case, punctuation, diacritics, "&"/"and", "feat." suffixes, parentheticals like "(Remastered)". Compare title and artist together. A title-only hit by a different artist is not `yes`.
 - **Cache:** songbooks that are static lists should be fetched once and cached locally with a timestamp. Don't hit venue sites once per song.
 - **Store:** save confirmed songs and accepted/rejected matches locally (JSON file or SQLite), so the user doesn't sign off on the same thing twice. Also gives a starting point for Phase 2 lists.
@@ -161,6 +164,13 @@ _Record anything non-obvious here: service quirks, dead ends, things that broke.
   - **Versions:** one artist can have several versions (`dancing-in-the-dark/` and `dancing-in-the-dark-live-barcelona/`). Fits the preferred-version model.
   - **Artist label quirks:** artist link text can carry extras: `Rihanna (Home)`, `Jessy & Micky Modelle` under slug `jessy`. Match on the normalized label and slug, not exact text. Watch character encoding (non-ASCII names like `Jørgen Dahl Moe`); decode the page as UTF-8.
   - **robots.txt:** blocks a list of named AI crawlers (ClaudeBot, GPTBot, …) from the whole site. For other agents, `/search/` and `/karaoke/` are allowed; `Content-Signal: search=yes, ai-input=yes, ai-train=no`. The app should send its own User-Agent (not an AI crawler's) and rate-limit. Cache song lookups.
+
+- **Capitol (investigated 2026-12-09, blocked):**
+  - Page `https://www.capitolpdx.com/karaoke/` loads a songbook app from the **Karanook** platform: `https://cdn.karanook.com/apps/karaoke/client/capitol/index.220108.2.js` (version in filename changes).
+  - **API (from the app's code; not yet reached):** `GET <API_URL>/search?key=<text>&wildcard=true&limit=50&search_by=&api_key=cap220108&loc_id=capitol&uid=`. `api_key` and `loc_id` are public values baked into the app. `search_by` likely picks a field (empty = all). Other endpoints seen in the app: `/search/topsongs`, `/search/randomsong`, `/checkin`, `/joinsession` (queueing; not needed).
+  - **`API_URL`:** the current script uses `https://karaoke.capitolpdx.com/kara/api`; an older build (`index.220108.1.js`) defaulted to `https://karaoke.cap-songs.com/kara/api`. The page can also override it at startup.
+  - **Blocker:** on 2026-12-09, `karaoke.capitolpdx.com` had **no DNS records** (no A, AAAA or CNAME, only the zone's SOA) on the local resolver, 8.8.8.8, 1.1.1.1 and 9.9.9.9. `karaoke.cap-songs.com` doesn't exist. `www.capitolpdx.com` resolves fine. So the songbook backend is down or has moved. The user confirmed the songbook loads no songs in their browser either (2026-12-09): it's broken on Capitol's side, not ours. Recheck later; if the API comes back (at this host or a new one, visible in the app's script), the details above should still apply.
+  - Karanook is a platform: other venues may use it with their own `api_key`/`loc_id`. One adapter, configured per venue, like the Voicebox/Punchbowl platform.
 
 - **YouTube (decided 2026-12-09; from API docs, not yet tested live):**
   - **Call:** `GET https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=<artist> <title> karaoke&maxResults=25&key=<API_KEY>`. Returns `items[].id.videoId` and `items[].snippet.{ title, channelTitle, publishedAt, thumbnails }`. `maxResults` goes up to 50.

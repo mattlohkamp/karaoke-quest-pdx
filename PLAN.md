@@ -62,7 +62,6 @@ GUI (browser) ⇄ local Node server
 
 ## Open decisions
 
-- **Frontend framework.** React or Svelte (or plain). Low stakes; pick at scaffold time.
 - **Store format.** JSON file vs SQLite.
 - **Services with more than one songbook** (e.g. Baby Ketten public vs private rooms). One column with per-songbook detail, or one column per songbook? Leaning: one column, status = best of the two, detail shows which songbook(s) have it.
 
@@ -114,6 +113,7 @@ Not being built now, but avoid choices that block it:
 - **2026-12-09: Local web app for the GUI.** A Node server on localhost serves a page opened in the user's browser. Reasons: results are mostly links (clickable, can preview YouTube inline); same language as the scrapers; cross-platform with no packaging; the Phase 2 table is easy in HTML; and it leaves room for a hosted version. Trade-off: two steps to launch (start server, open tab); fix with a launch script. A desktop wrapper can come later without a rewrite.
 - **2026-12-09: Preferred version + fallbacks.** When a service has several versions of a song, the user picks a preferred one, linked first. Other accepted versions stay as fallbacks in case the preferred one disappears. Most useful for YouTube, where videos get taken down. Implementation details deferred.
 - **2026-12-09: YouTube via the official Data API, search only.** No scraping YouTube pages. We only list candidate videos; we never load individual video pages. The user opens videos themselves.
+- **2026-12-09: GUI is plain HTML/JS, no framework.** `src/server.ts` (node:http, localhost only, no dependencies) serves `web/` and a small JSON API; service results stream to the page as Server-Sent Events. Keeps the no-build-step setup. Saving logic (`src/core/report.ts`) is shared with the CLI. Revisit if the Phase 2 table gets complicated.
 - **2026-12-09: YouTube stores no API data, so nothing ever needs refreshing.** The required part of a result is whether a service has the song. Links and a preferred version are nice to have. For YouTube, the list of videos is shown live so the user can confirm a match, but what's saved is only the verdict (`yes`/`no`) and our own search link (`youtube.com/results?search_query=...`); never video ids, links or titles (see Lessons → YouTube: caching rule). In code: `showOnly: true` on the checker. Preferred version + fallbacks stays for the other services; a name the user types themselves would also be fine to store.
 - **2026-12-09: No headless browser needed so far.** All four non-YouTube services answer plain HTTP (three JSON APIs, KaraFun HTML). Keep Playwright out of Phase 0 setup; add it only if a service later needs it.
 - **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see *Future direction*.

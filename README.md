@@ -15,21 +15,23 @@ Search for a song, confirm which one you mean, and see whether you can sing it a
 
 ## Usage
 
-Command line for now (Node 23.6+):
+Needs Node 23.6+. Run `npm install` once.
+
+**In your browser:** `npm run gui` starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). Then:
+
+1. Type a title, and the artist if you know it.
+2. Pick the right song from the MusicBrainz matches.
+3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
+4. Save.
+
+**On the command line:**
 
 ```
-npm install
 npm start                                   # asks for a song, then for each service's matches
 npm start -- --auto "Jolene" "Dolly Parton"  # no questions: top song, likely matches
 ```
 
-Each run adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. For YouTube it saves only the status and a YouTube search link, never video links (YouTube's API rules limit storing its data). YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
-
-Planned GUI: run the app, open it in your browser, then:
-
-1. Type an artist and/or title.
-2. Pick the right song from the matches.
-3. Accept or reject what each service found.
+Either way, each song you save adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. For YouTube it saves only the status and a YouTube search link, never video links (YouTube's API rules limit storing its data). YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
 
 Later: paste a list of songs and get a table, one row per song and one column per service.
 

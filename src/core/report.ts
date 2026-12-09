@@ -1,0 +1,74 @@
+// What gets saved after the user signs off: one CSV row per song. Shared by the CLI and the GUI server.
+
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDerived, type Checker, type Hit, type Result, type Service, type Song, type Status } from "./types.ts";
+
+export const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
+
+/** One service's outcome after the user signs off. */
+export type Final = { status: Status; preferred?: Hit; alternates: Hit[]; searchUrl?: string; note?: string };
+
+/** Run one checker; a thrown error becomes an `error` result. */
+export async function runCheck(c: Checker, song: Song): Promise<Result> {
+  try {
+    return await c.check(song);
+  } catch (e) {
+    return { serviceId: c.id, status: "error", hits: [], note: (e as Error).message };
+  }
+}
+
+/** Derived services (Hallway PDX → KaraFun) copy their source's final. */
+export function fillDerived(services: Service[], finals: Map<string, Final>): void {
+  for (const s of services) {
+    if (isDerived(s)) finals.set(s.id, { ...(finals.get(s.sameAs) ?? { status: "error", alternates: [] }) });
+  }
+}
+
+export function buildRow(
+  services: Service[],
+  input: { title: string; artist: string },
+  song: Song,
+  finals: Map<string, Final>,
+): Record<string, string> {
+  const row: Record<string, string> = {
+    checked_at: new Date().toISOString(),
+    input_title: input.title,
+    input_artist: input.artist,
+    song_title: song.title,
+    song_artist: song.artist,
+    mbid: song.mbid ?? "",
+  };
+  for (const s of services) {
+    const f = finals.get(s.id) ?? { status: "error" as const, alternates: [] };
+    row[s.id] = f.status;
+    if (!isDerived(s) && s.showOnly) {
+      // Keep the verdict and our own search link, never the hits (PLAN Decisions: YouTube stores no API data).
+      row[`${s.id}_url`] = f.searchUrl ?? "";
+      row[`${s.id}_alts`] = "";
+      continue;
+    }
+    row[`${s.id}_url`] = f.preferred?.url ?? "";
+    row[`${s.id}_alts`] = f.alternates.map((h) => h.url ?? "").filter(Boolean).join(" ");
+  }
+  return row;
+}
+
+function csvCell(v: string): string {
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+/** Append a row to out/results.csv (or a new file if the columns changed). Returns the file written. */
+export function writeCsv(row: Record<string, string>, outDir = OUT_DIR): string {
+  mkdirSync(outDir, { recursive: true });
+  const header = Object.keys(row).join(",");
+  let file = join(outDir, "results.csv");
+  if (existsSync(file) && readFileSync(file, "utf8").split(/\r?\n/, 1)[0] !== header) {
+    // Columns changed since the file was started: don't mix layouts.
+    file = join(outDir, `results-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`);
+  }
+  if (!existsSync(file)) appendFileSync(file, header + "\n");
+  appendFileSync(file, Object.values(row).map(csvCell).join(",") + "\n");
+  return file;
+}

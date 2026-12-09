@@ -8,7 +8,7 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- CLI checks all services: `npm start` (MusicBrainz → confirm → all services in parallel → confirm per service → CSV row in `out/results.csv`). Smoke-tested on 10 songs (see PLAN Lessons); YouTube tested live 2026-12-09. Next: GUI.
+- GUI: `npm run gui` (http://localhost:5178/): search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). API tested with curl 2026-12-09; **the page itself hasn't been clicked through yet** (Claude in Chrome wasn't connected). Next: try it in a browser and fix what turns up; then store confirmations.
 
 ## Handoff (2026-12-09)
 
@@ -20,20 +20,20 @@ Next session, in order:
 1. ~~GitHub~~ Done 2026-12-09: repo renamed to `mattlohkamp/karaoke-quest-pdx` (public), `origin` = `git@github.com:mattlohkamp/karaoke-quest-pdx.git`, `main` pushed. Git uses Windows OpenSSH (`core.sshCommand`, global) so SSH auth goes through the Bitwarden SSH agent (key "GitHub (mattlohkamp)"); pushes may ask for approval in Bitwarden.
 2. ~~YouTube API key~~ Done 2026-12-09: Google Cloud project `karaoke-quest-pdx`, YouTube Data API v3 enabled, key in the local `.env` (git-ignored; on another PC, create a key the same way or copy `.env` over).
 3. ~~Test the YouTube checker live~~ Done 2026-12-09: worked unchanged on 3 songs (see PLAN Lessons → YouTube).
-4. Then: GUI (Phase 1).
+4. ~~GUI (Phase 1)~~ First version built 2026-12-09; needs a click-through in a browser.
 
 ## Phase 0: Setup
 - [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)
 - [x] Choose direction: TypeScript/Node, local web GUI; headless browser only if a service needs it
 - [x] Scaffold shared types, resolver, services, CLI (`src/core`, `src/resolve`, `src/services`, `src/cli.ts`)
-- [ ] Scaffold server and web UI
+- [x] Scaffold server and web UI (`src/server.ts`, `web/`)
 - [x] Test runner (`npm test`, node:test) and type-check (`npm run typecheck`, tsc)
 - [ ] Lint, format
 - [-] Playwright with permanent profile (not needed so far; see PLAN Decisions)
 
 ## Phase 1: One song
 - [x] MusicBrainz resolver (`src/resolve/musicbrainz.ts`)
-- [ ] GUI: search and confirm song
+- [~] GUI: search and confirm song (built; not yet clicked through)
 - [x] Investigate services
   - [x] Baby Ketten Klub — JSON API, two songbooks (see PLAN Lessons)
   - [x] Punchbowl Social — same platform as Voicebox, own org id (see PLAN Lessons)
@@ -50,7 +50,7 @@ Next session, in order:
   - [x] Hallway PDX (derived from KaraFun; no adapter, just config)
   - [x] YouTube (tested live 2026-12-09)
 - [x] CLI: one song, all services, confirm per service, CSV row (stand-in for the GUI)
-- [ ] GUI: streamed results with accept/reject, final summary
+- [~] GUI: streamed results with accept/reject, final summary (built; not yet clicked through)
 - [ ] Store confirmations
 - [x] Tests with fixtures (handwritten, small; no live calls)
 

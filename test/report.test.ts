@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildRow, fillDerived, writeCsv, type Final } from "../src/core/report.ts";
+import type { Hit, Service } from "../src/core/types.ts";
+
+const hit = (url: string): Hit => ({ title: "Jolene", artist: "Dolly Parton", url, match: "yes", score: 8 });
+const services: Service[] = [
+  { id: "karafun", name: "KaraFun", check: async () => ({ serviceId: "karafun", status: "no", hits: [] }) },
+  { id: "hallway", name: "Hallway PDX", sameAs: "karafun" },
+  { id: "youtube", name: "YouTube", showOnly: true, check: async () => ({ serviceId: "youtube", status: "no", hits: [] }) },
+];
+const song = { title: "Jolene", artist: "Dolly Parton", mbid: "abc" };
+
+function finals(): Map<string, Final> {
+  const f = new Map<string, Final>([
+    ["karafun", { status: "yes", preferred: hit("https://kf/1"), alternates: [hit("https://kf/2")] }],
+    ["youtube", {
+      status: "yes",
+      preferred: hit("https://www.youtube.com/watch?v=aaa"),
+      alternates: [hit("https://www.youtube.com/watch?v=bbb")],
+      searchUrl: "https://www.youtube.com/results?search_query=jolene",
+    }],
+  ]);
+  fillDerived(services, f);
+  return f;
+}
+
+test("buildRow: links for normal services, derived copies its source", () => {
+  const row = buildRow(services, { title: "jolene", artist: "" }, song, finals());
+  assert.equal(row.karafun, "yes");
+  assert.equal(row.karafun_url, "https://kf/1");
+  assert.equal(row.karafun_alts, "https://kf/2");
+  assert.equal(row.hallway, "yes");
+  assert.equal(row.hallway_url, "https://kf/1");
+});
+
+test("buildRow: showOnly services store the verdict and search link, never hit links", () => {
+  const row = buildRow(services, { title: "jolene", artist: "" }, song, finals());
+  assert.equal(row.youtube, "yes");
+  assert.equal(row.youtube_url, "https://www.youtube.com/results?search_query=jolene");
+  assert.equal(row.youtube_alts, "");
+  assert.ok(!Object.values(row).some((v) => v.includes("watch?v=")));
+});
+
+test("writeCsv: header once, quotes cells with commas", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  try {
+    const row = { a: "x", b: "y, z" };
+    const file = writeCsv(row, dir);
+    writeCsv(row, dir);
+    assert.equal(readFileSync(file, "utf8"), 'a,b\nx,"y, z"\nx,"y, z"\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,138 @@
+// GUI back end: a local web server (localhost only) for the page in web/.
+//   npm run gui                 start it and open the page in your default browser
+//   npm run gui -- --no-open    start it without opening a browser
+// API:
+//   GET  /api/services                         service list, in column order
+//   GET  /api/songs?title=&artist=             MusicBrainz candidates
+//   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done"
+//   POST /api/save  { input, song, finals }    append the CSV row; returns { file, row }
+
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { resolveSong } from "./resolve/musicbrainz.ts";
+import { SERVICES } from "./services/index.ts";
+import { buildRow, fillDerived, runCheck, writeCsv, type Final } from "./core/report.ts";
+import { isDerived, type Checker, type Song, type Status } from "./core/types.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = Number(process.env.PORT) || 5178;
+const HOST = "127.0.0.1";
+
+// Only these files are served: no path handling, so no path traversal.
+const STATIC: Record<string, [file: string, type: string]> = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/app.css": ["app.css", "text/css; charset=utf-8"],
+};
+
+function send(res: ServerResponse, code: number, body: string, type = "application/json; charset=utf-8") {
+  res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
+  res.end(body);
+}
+const json = (res: ServerResponse, code: number, data: unknown) => send(res, code, JSON.stringify(data));
+
+async function readBody(req: IncomingMessage, limit = 1_000_000): Promise<string> {
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > limit) throw new Error("request too large");
+  }
+  return body;
+}
+
+function parseSong(v: unknown): Song {
+  const s = v as Song;
+  if (!s || typeof s.title !== "string" || typeof s.artist !== "string" || !s.title) throw new Error("bad song");
+  return { title: s.title, artist: s.artist, mbid: typeof s.mbid === "string" ? s.mbid : undefined };
+}
+
+const STATUSES: Status[] = ["yes", "maybe", "no", "error"];
+
+async function handle(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? "/", `http://${HOST}`);
+  const path = url.pathname;
+
+  if (req.method === "GET" && STATIC[path]) {
+    const [file, type] = STATIC[path];
+    return send(res, 200, readFileSync(join(ROOT, "web", file), "utf8"), type);
+  }
+
+  if (req.method === "GET" && path === "/api/services") {
+    return json(res, 200, SERVICES.map((s) => (isDerived(s)
+      ? { id: s.id, name: s.name, sameAs: s.sameAs }
+      : { id: s.id, name: s.name, showOnly: !!s.showOnly })));
+  }
+
+  if (req.method === "GET" && path === "/api/songs") {
+    const title = url.searchParams.get("title")?.trim() ?? "";
+    const artist = url.searchParams.get("artist")?.trim() ?? "";
+    if (!title) return json(res, 400, { error: "title is required" });
+    return json(res, 200, await resolveSong(title, artist));
+  }
+
+  if (req.method === "GET" && path === "/api/check") {
+    const song = parseSong(JSON.parse(url.searchParams.get("song") ?? "null"));
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+    const checkers = SERVICES.filter((s): s is Checker => !isDerived(s));
+    await Promise.all(checkers.map(async (c) => {
+      const r = await runCheck(c, song);
+      if (!res.writableEnded) res.write(`event: result\ndata: ${JSON.stringify(r)}\n\n`);
+    }));
+    res.write("event: done\ndata: {}\n\n");
+    return res.end();
+  }
+
+  if (req.method === "POST" && path === "/api/save") {
+    const body = JSON.parse(await readBody(req));
+    const song = parseSong(body.song);
+    const input = { title: String(body.input?.title ?? ""), artist: String(body.input?.artist ?? "") };
+    const finals = new Map<string, Final>();
+    for (const s of SERVICES) {
+      if (isDerived(s)) continue;
+      const f = body.finals?.[s.id] as Final | undefined;
+      if (!f || !STATUSES.includes(f.status)) return json(res, 400, { error: `missing result for ${s.name}` });
+      finals.set(s.id, {
+        status: f.status,
+        preferred: f.preferred,
+        alternates: Array.isArray(f.alternates) ? f.alternates : [],
+        searchUrl: f.searchUrl,
+        note: f.note,
+      });
+    }
+    fillDerived(SERVICES, finals);
+    const row = buildRow(SERVICES, input, song, finals);
+    const file = writeCsv(row);
+    return json(res, 200, { file: relative(ROOT, file), row });
+  }
+
+  json(res, 404, { error: "not found" });
+}
+
+const server = createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error(`${req.method} ${req.url}:`, e);
+    if (!res.headersSent) json(res, 500, { error: (e as Error).message });
+    else res.end();
+  });
+});
+
+server.listen(PORT, HOST, () => {
+  const link = `http://localhost:${PORT}/`;
+  console.log(`karaoke-quest-pdx running at ${link}  (Ctrl+C to stop)`);
+  if (!process.argv.includes("--no-open")) openBrowser(link);
+});
+server.on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code === "EADDRINUSE") console.error(`Port ${PORT} is in use. Is the app already running? Set PORT=<n> to use another.`);
+  else console.error(e);
+  process.exitCode = 1;
+});
+
+/** Open the link in the user's default browser, with their normal profile. */
+function openBrowser(link: string) {
+  const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", link]]
+    : process.platform === "darwin" ? ["open", [link]] : ["xdg-open", [link]];
+  spawn(cmd, args, { stdio: "ignore", detached: true }).unref();
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>karaoke-quest-pdx</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>karaoke-quest-pdx</h1>
+    <p>Can I sing it in Portland?</p>
+  </header>
+
+  <main>
+    <section id="search">
+      <form id="search-form" autocomplete="off">
+        <label>Song title <input name="title" required placeholder="Jolene"></label>
+        <label>Artist <span class="hint">(optional)</span> <input name="artist" placeholder="Dolly Parton"></label>
+        <button type="submit">Search</button>
+      </form>
+    </section>
+
+    <section id="songs" hidden>
+      <h2>Which song do you mean?</h2>
+      <ol id="song-list" class="song-list"></ol>
+    </section>
+
+    <section id="results" hidden>
+      <div class="results-head">
+        <h2 id="results-title"></h2>
+        <p class="hint">Tick the versions that are really this song. ★ marks your preferred one. Untouched cards keep the app's guess.</p>
+      </div>
+      <div id="cards" class="cards"></div>
+      <div class="actions">
+        <button id="save" type="button" disabled>Save</button>
+        <span id="save-msg" class="hint" role="status"></span>
+      </div>
+    </section>
+
+    <section id="summary" hidden>
+      <h2 id="summary-title"></h2>
+      <table id="summary-table"></table>
+      <p id="summary-file" class="hint"></p>
+      <button id="again" type="button">Check another song</button>
+    </section>
+  </main>
+</body>
+</html>

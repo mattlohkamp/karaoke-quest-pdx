@@ -1,0 +1,231 @@
+// GUI front end: search → pick the song → results stream in per service → accept/reject → save.
+// Plain browser JS, no build step. Talks to src/server.ts.
+
+const MAX_SHOWN = 10;
+const $ = (sel) => document.querySelector(sel);
+
+/** @type {{id:string,name:string,sameAs?:string,showOnly?:boolean}[]} */
+let services = [];
+let input = { title: "", artist: "" };
+let song = null;
+let source = null; // EventSource for the running check
+/** Per checker id: { result, accepted: number[] (order = preference), touched: boolean } */
+let cards = new Map();
+
+// ---------- helpers ----------
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+function safeUrl(u) {
+  try { const p = new URL(u); return p.protocol === "https:" || p.protocol === "http:" ? p.href : ""; } catch { return ""; }
+}
+function link(u, text) {
+  const href = safeUrl(u);
+  return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : "";
+}
+function show(id, on = true) { $(id).hidden = !on; }
+async function getJson(url, opts) {
+  const r = await fetch(url, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+// ---------- step 1: search ----------
+$("#search-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  input = { title: String(fd.get("title")).trim(), artist: String(fd.get("artist")).trim() };
+  if (!input.title) return;
+  stopCheck();
+  show("#results", false); show("#summary", false); show("#songs");
+  const list = $("#song-list");
+  list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
+  try {
+    const songs = await getJson(`/api/songs?${new URLSearchParams(input)}`);
+    if (!songs.length) {
+      list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”${input.artist ? ` by “${esc(input.artist)}”` : ""}. Check the spelling, or try without the artist.</li>`;
+      return;
+    }
+    list.innerHTML = songs.map((s, i) => `
+      <li><button type="button" data-i="${i}">
+        <strong>${esc(s.title)}</strong> — ${esc(s.artist)}
+        <span class="hint">${esc((s.firstDate ?? "").slice(0, 4))}${s.recordings ? ` · ${s.recordings} recording${s.recordings === 1 ? "" : "s"}` : ""}</span>
+      </button></li>`).join("");
+    list.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => pickSong(songs[Number(b.dataset.i)])));
+  } catch (err) {
+    list.innerHTML = `<li class="error">MusicBrainz lookup failed: ${esc(err.message)}</li>`;
+  }
+});
+
+// ---------- step 2: check every service ----------
+function stopCheck() { if (source) { source.close(); source = null; } }
+
+function pickSong(s) {
+  song = s;
+  show("#songs", false); show("#results");
+  $("#results-title").textContent = `${s.title} — ${s.artist}`;
+  $("#save").disabled = true;
+  $("#save-msg").textContent = "Checking services…";
+  cards = new Map();
+  for (const svc of services) if (!svc.sameAs) cards.set(svc.id, { result: null, accepted: [], touched: false });
+  renderCards();
+
+  stopCheck();
+  source = new EventSource(`/api/check?${new URLSearchParams({ song: JSON.stringify(s) })}`);
+  source.addEventListener("result", (e) => {
+    const r = JSON.parse(e.data);
+    const c = cards.get(r.serviceId);
+    if (!c) return;
+    c.result = r;
+    // Start from the app's guess: likely ("yes") hits accepted, best first.
+    c.accepted = r.hits.slice(0, MAX_SHOWN).flatMap((h, i) => (h.match === "yes" ? [i] : []));
+    renderCards();
+  });
+  source.addEventListener("done", () => {
+    stopCheck();
+    $("#save").disabled = false;
+    $("#save-msg").textContent = "";
+  });
+  source.onerror = () => {
+    if (!source) return;
+    stopCheck();
+    $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
+  };
+}
+
+/** Status after sign-off. Untouched cards keep the guess: likely hits → yes, only possible hits → maybe. */
+function statusOf(c) {
+  const r = c.result;
+  if (!r) return "checking";
+  if (r.status === "error") return "error";
+  if (!r.hits.length) return "no";
+  if (c.accepted.length) return "yes";
+  return c.touched ? "no" : "maybe";
+}
+
+function renderCards() {
+  $("#cards").innerHTML = services.map((svc) => {
+    if (svc.sameAs) {
+      const src = services.find((x) => x.id === svc.sameAs);
+      const c = cards.get(svc.sameAs);
+      const st = c ? statusOf(c) : "error";
+      return `<article class="card derived">
+        <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
+        <p class="hint">Runs ${esc(src?.name ?? svc.sameAs)}'s catalog, so it follows ${esc(src?.name ?? svc.sameAs)}'s card.</p>
+      </article>`;
+    }
+    const c = cards.get(svc.id);
+    const r = c.result;
+    const st = statusOf(c);
+    let body;
+    if (!r) body = `<p class="hint">Checking…</p>`;
+    else if (r.status === "error") body = `<p class="error">${esc(r.note || "Check failed.")}</p>`;
+    else if (!r.hits.length) body = `<p class="hint">Not found.</p>`;
+    else {
+      const shown = r.hits.slice(0, MAX_SHOWN);
+      body = `<ul class="hits">${shown.map((h, i) => {
+        const on = c.accepted.includes(i);
+        const pref = c.accepted[0] === i;
+        return `<li class="${on ? "on" : ""}">
+          <label><input type="checkbox" data-svc="${esc(svc.id)}" data-i="${i}" ${on ? "checked" : ""}>
+            <span>${h.match === "yes" ? `<span class="likely" title="Likely match">●</span> ` : ""}${esc(h.title)} <span class="hint">— ${esc(h.artist)}${h.detail ? ` · ${esc(h.detail)}` : ""}</span></span></label>
+          <span class="hit-actions">
+            ${on ? `<button type="button" class="star ${pref ? "pref" : ""}" data-svc="${esc(svc.id)}" data-i="${i}" title="${pref ? "Preferred" : "Make preferred"}" aria-pressed="${pref}">★</button>` : ""}
+            ${link(h.url, "open")}
+          </span>
+        </li>`;
+      }).join("")}</ul>
+      ${r.hits.length > shown.length ? `<p class="hint">${r.hits.length - shown.length} more not shown.</p>` : ""}
+      <button type="button" class="none" data-svc="${esc(svc.id)}">None of these</button>`;
+    }
+    return `<article class="card">
+      <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
+      ${body}
+      <footer>
+        ${r?.searchUrl ? link(r.searchUrl, `Search on ${svc.name}`) : ""}
+        ${svc.showOnly ? `<p class="hint">Only yes/no and the search link are saved for ${esc(svc.name)}, not these videos (YouTube's API rules).</p>` : ""}
+      </footer>
+    </article>`;
+  }).join("");
+}
+
+$("#cards").addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t.matches("input[type=checkbox]")) return;
+  const c = cards.get(t.dataset.svc);
+  const i = Number(t.dataset.i);
+  c.touched = true;
+  c.accepted = t.checked ? [...c.accepted.filter((x) => x !== i), i] : c.accepted.filter((x) => x !== i);
+  renderCards();
+});
+$("#cards").addEventListener("click", (e) => {
+  const t = e.target;
+  const c = t.dataset?.svc && cards.get(t.dataset.svc);
+  if (!c) return;
+  if (t.matches("button.star")) {
+    const i = Number(t.dataset.i);
+    c.touched = true;
+    c.accepted = [i, ...c.accepted.filter((x) => x !== i)];
+    renderCards();
+  } else if (t.matches("button.none")) {
+    c.touched = true;
+    c.accepted = [];
+    renderCards();
+  }
+});
+
+// ---------- step 3: save ----------
+function finalOf(c) {
+  const r = c.result;
+  const shown = r.hits.slice(0, MAX_SHOWN);
+  const [preferred, ...alternates] = c.accepted.map((i) => shown[i]);
+  const status = statusOf(c);
+  // An untouched "maybe" card has no accepted hit: link the best guess, as the CLI does.
+  if (status === "maybe") return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
+  return { status, preferred, alternates, searchUrl: r.searchUrl, note: r.note };
+}
+
+$("#save").addEventListener("click", async () => {
+  $("#save").disabled = true;
+  $("#save-msg").textContent = "Saving…";
+  const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
+  try {
+    const { file, row } = await getJson("/api/save", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input, song, finals }),
+    });
+    showSummary(row, file);
+  } catch (err) {
+    $("#save").disabled = false;
+    $("#save-msg").textContent = `Save failed: ${err.message}`;
+  }
+});
+
+function showSummary(row, file) {
+  show("#results", false); show("#summary");
+  $("#summary-title").textContent = `${song.title} — ${song.artist}`;
+  $("#summary-table").innerHTML = services.map((svc) => {
+    const st = row[svc.id];
+    const alts = (row[`${svc.id}_alts`] || "").split(" ").filter(Boolean);
+    return `<tr>
+      <th>${esc(svc.name)}</th>
+      <td><span class="badge ${esc(st)}">${esc(st)}</span></td>
+      <td>${link(row[`${svc.id}_url`], svc.showOnly ? "search" : "link")}${alts.length ? ` <span class="hint">+ ${alts.map((u, i) => link(u, `alt ${i + 1}`)).join(" ")}</span>` : ""}</td>
+    </tr>`;
+  }).join("");
+  $("#summary-file").textContent = `Saved a row to ${file}.`;
+}
+
+$("#again").addEventListener("click", () => {
+  show("#summary", false);
+  $("#search-form").reset();
+  $("#search-form input[name=title]").focus();
+});
+
+// ---------- start ----------
+getJson("/api/services").then((s) => { services = s; }).catch((err) => {
+  $("#search").insertAdjacentHTML("beforeend", `<p class="error">Couldn't load the service list: ${esc(err.message)}</p>`);
+});
+$("#search-form input[name=title]").focus();

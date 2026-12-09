@@ -154,6 +154,12 @@ async function main() {
     const via = isDerived(s) ? ` (via ${SERVICES.find((x) => x.id === s.sameAs)?.name})` : "";
     console.log(`  ${s.name.padEnd(17)} ${f.status.padEnd(6)} ${f.preferred?.url ?? f.note ?? ""}${via}`);
     row[s.id] = f.status;
+    if ("showOnly" in s && s.showOnly) {
+      // Keep the verdict and our own search link, never the video links (PLAN Decisions: YouTube stores no API data).
+      row[`${s.id}_url`] = results.get(s.id)?.searchUrl ?? "";
+      row[`${s.id}_alts`] = "";
+      continue;
+    }
     row[`${s.id}_url`] = f.preferred?.url ?? "";
     row[`${s.id}_alts`] = f.alternates.map((h) => h.url ?? "").filter(Boolean).join(" ");
   }

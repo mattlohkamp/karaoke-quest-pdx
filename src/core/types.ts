@@ -39,6 +39,8 @@ export type Result = {
 export type Checker = {
   id: string;
   name: string;
+  /** Hits may be shown but never stored: saved results keep only the status and searchUrl (YouTube's 30-day API data rule). */
+  showOnly?: boolean;
   check(song: Song): Promise<Result>;
 };
 

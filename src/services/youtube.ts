@@ -37,6 +37,7 @@ export function toHits(song: Song, items: Item[]): Hit[] {
 export const youtube: Checker = {
   id: "youtube",
   name: "YouTube",
+  showOnly: true,
   async check(song) {
     const q = `${song.artist} ${searchTitle(song.title)} karaoke`.trim();
     const searchUrl = `https://www.youtube.com/results?${new URLSearchParams({ search_query: q })}`;

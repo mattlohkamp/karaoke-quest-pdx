@@ -23,7 +23,7 @@ npm start                                   # asks for a song, then for each ser
 npm start -- --auto "Jolene" "Dolly Parton"  # no questions: top song, likely matches
 ```
 
-Each run adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
+Each run adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. For YouTube it saves only the status and a YouTube search link, never video links (YouTube's API rules limit storing its data). YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
 
 Planned GUI: run the app, open it in your browser, then:
 

@@ -8,7 +8,7 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- CLI checks all services: `npm start` (MusicBrainz → confirm → all services in parallel → confirm per service → CSV row in `out/results.csv`). Smoke-tested on 10 songs (see PLAN Lessons). Next: GUI; YouTube needs an API key to test.
+- CLI checks all services: `npm start` (MusicBrainz → confirm → all services in parallel → confirm per service → CSV row in `out/results.csv`). Smoke-tested on 10 songs (see PLAN Lessons); YouTube tested live 2026-12-09. Next: GUI.
 
 ## Handoff (2026-12-09)
 
@@ -18,8 +18,8 @@ Start a session by double-clicking `start-claude.bat` (git pull, claude update, 
 
 Next session, in order:
 1. ~~GitHub~~ Done 2026-12-09: repo renamed to `mattlohkamp/karaoke-quest-pdx` (public), `origin` = `git@github.com:mattlohkamp/karaoke-quest-pdx.git`, `main` pushed. Git uses Windows OpenSSH (`core.sshCommand`, global) so SSH auth goes through the Bitwarden SSH agent (key "GitHub (mattlohkamp)"); pushes may ask for approval in Bitwarden.
-2. YouTube API key: Google Cloud project `karaoke-quest-pdx` → enable YouTube Data API v3 → Credentials → API key (restrict it to that API) → paste into `.env` as `YOUTUBE_API_KEY=` (template: `.env.example`).
-3. Test the YouTube checker live: `npm start -- --auto "Jolene" "Dolly Parton"`. It's written from the API docs and never run against the real API; adjust `src/services/youtube.ts` and PLAN Lessons → YouTube with what you find.
+2. ~~YouTube API key~~ Done 2026-12-09: Google Cloud project `karaoke-quest-pdx`, YouTube Data API v3 enabled, key in the local `.env` (git-ignored; on another PC, create a key the same way or copy `.env` over).
+3. ~~Test the YouTube checker live~~ Done 2026-12-09: worked unchanged on 3 songs (see PLAN Lessons → YouTube).
 4. Then: GUI (Phase 1).
 
 ## Phase 0: Setup
@@ -41,14 +41,14 @@ Next session, in order:
   - [x] KaraFun — server-rendered HTML search, per-song URLs (see PLAN Lessons)
   - [~] Capitol — Karanook platform JSON API; API host has no DNS, blocked (see PLAN Lessons)
   - [x] Hallway PDX — runs KaraFun; copies KaraFun's result (see PLAN Architecture: derived services)
-  - [x] YouTube — Data API v3 search, key required; untested live (see PLAN Lessons)
+  - [x] YouTube — Data API v3 search, key required; tested live 2026-12-09 (see PLAN Lessons)
 - [~] Adapters
   - [x] Baby Ketten Klub
   - [x] Voicebox Lounge + Punchbowl Social (one platform adapter, two configs)
   - [x] KaraFun
   - [ ] Capitol (Karanook platform adapter), once its API is reachable
   - [x] Hallway PDX (derived from KaraFun; no adapter, just config)
-  - [~] YouTube: written, untested until there's an API key
+  - [x] YouTube (tested live 2026-12-09)
 - [x] CLI: one song, all services, confirm per service, CSV row (stand-in for the GUI)
 - [ ] GUI: streamed results with accept/reject, final summary
 - [ ] Store confirmations
@@ -64,4 +64,3 @@ Next session, in order:
 ## Blockers
 
 - Capitol: songbook API host `karaoke.capitolpdx.com` has no DNS records (2026-12-09). Also broken in the user's browser, so it's down on Capitol's side. Recheck later.
-- YouTube adapter needs an API key (Google Cloud project with YouTube Data API v3 enabled).

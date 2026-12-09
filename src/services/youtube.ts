@@ -1,6 +1,6 @@
 // YouTube: Data API v3 search only. Needs YOUTUBE_API_KEY (e.g. in a git-ignored .env).
 // Results are never better than "maybe": YouTube has no karaoke catalog. See PLAN.md Lessons → YouTube.
-// NOT YET TESTED against the live API.
+// Tested live 2026-12-09.
 
 import { getJson } from "../core/http.ts";
 import { coreArtist, coreTitle, norm, searchTitle } from "../core/match.ts";

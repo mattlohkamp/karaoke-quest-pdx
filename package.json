@@ -1,0 +1,14 @@
+{
+  "name": "karaoke-quest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unified karaoke search for songs to sing in Portland, OR.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "spike": "node spike/voicebox-spike.ts"
+  }
+}

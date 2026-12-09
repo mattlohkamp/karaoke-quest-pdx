@@ -8,9 +8,10 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- Original five services investigated; no browser needed. Adding more Portland venues: Capitol blocked (API host down); Hallway PDX runs KaraFun. Next: Phase 0 scaffold; get a YouTube API key.
+- Original five services investigated; no browser needed. Adding more Portland venues: Capitol blocked (API host down); Hallway PDX runs KaraFun. Spike done: `spike/voicebox-spike.ts` runs MusicBrainz → confirm → Voicebox → confirm → CSV (see PLAN Lessons). Next: Phase 0 scaffold; get a YouTube API key.
 
 ## Phase 0: Setup
+- [x] Spike: one song, MusicBrainz → Voicebox → CSV (CLI, `spike/voicebox-spike.ts`)
 - [x] Choose direction: TypeScript/Node, local web GUI; headless browser only if a service needs it
 - [ ] Scaffold server, web UI, shared types (Song, Adapter, Result)
 - [ ] Test runner, lint, format

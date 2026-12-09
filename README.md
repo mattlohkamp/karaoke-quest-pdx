@@ -14,7 +14,9 @@ Search for a song, confirm which one you mean, and see whether you can sing it a
 
 ## Usage
 
-_Not built yet._ Planned: run the app, open it in your browser, then:
+Try the spike (Node 23.6+): `npm run spike` from anywhere in the project. It checks one song against Voicebox and writes `out/spike-results.csv`.
+
+Planned: run the app, open it in your browser, then:
 
 1. Type an artist and/or title.
 2. Pick the right song from the matches.

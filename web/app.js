@@ -43,6 +43,7 @@ $("#search-form").addEventListener("submit", async (e) => {
   list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
   try {
     const songs = await getJson(`/api/songs?${new URLSearchParams(input)}`);
+    loadUsage();
     if (!songs.length) {
       list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”${input.artist ? ` by “${esc(input.artist)}”` : ""}. Check the spelling, or try without the artist.</li>`;
       return;
@@ -84,6 +85,7 @@ function pickSong(s) {
   });
   source.addEventListener("done", () => {
     stopCheck();
+    loadUsage();
     $("#save").disabled = false;
     $("#save-msg").textContent = "";
   });
@@ -228,6 +230,22 @@ $("#again").addEventListener("click", () => {
   location.hash = "";
   $("#search-form input[name=title]").focus();
 });
+
+// ---------- YouTube usage (nav) ----------
+async function loadUsage() {
+  try {
+    const { youtube: yt, musicbrainz: mb } = await getJson("/api/usage");
+    const y = $("#yt-usage");
+    y.textContent = `YouTube today: ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString()} / ${yt.limit.toLocaleString()} units`;
+    y.classList.toggle("warn", yt.units >= yt.limit * 0.8);
+    const m = $("#mb-usage");
+    m.textContent = `MusicBrainz: ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? ` · ${mb.limited} rate-limited` : ""}`;
+    m.classList.toggle("warn", mb.limited > 0);
+  } catch {
+    // not important enough to show an error
+  }
+}
+loadUsage();
 
 // ---------- start ----------
 getJson("/api/services").then((s) => { services = s; }).catch((err) => {

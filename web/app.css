@@ -148,3 +148,6 @@ nav a.current { color: var(--accent); border-bottom-color: var(--accent); font-w
   display: inline-flex; align-items: center; justify-content: center;
 }
 .search-box .clear:hover { background: var(--on); color: var(--accent); }
+.usage { margin-left: auto; align-self: center; font-size: 0.8rem; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: end; }
+.usage > span { white-space: nowrap; cursor: help; }
+.usage .warn { color: var(--maybe); font-weight: 600; }

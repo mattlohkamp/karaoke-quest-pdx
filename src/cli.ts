@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { relative } from "node:path";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
+import { usageSummary } from "./core/usage.ts";
 import { buildRow, fillDerived, runCheck, writeCsv, type Final } from "./core/report.ts";
 import { isDerived, statusFromAccepted, type Checker, type Hit, type Result, type Song } from "./core/types.ts";
 
@@ -69,6 +70,9 @@ async function checkAll(song: Song): Promise<Map<string, Result>> {
       return r;
     }),
   );
+  const { youtube: yt, musicbrainz: mb } = usageSummary();
+  console.log(`  (Today, by this app: YouTube ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString("en-US")} / ${yt.limit.toLocaleString("en-US")} units;`
+    + ` MusicBrainz ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? `, ${mb.limited} rate-limited` : ""})`);
   return new Map(results.map((r) => [r.serviceId, r]));
 }
 

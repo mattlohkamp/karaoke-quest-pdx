@@ -7,6 +7,7 @@
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done"
 //   POST /api/save  { input, song, finals }    append the CSV row; returns { file, row }
 //   GET  /api/results                          every saved row (all out/results*.csv files)
+//   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ import { spawn } from "node:child_process";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import { buildRow, fillDerived, readResults, runCheck, writeCsv, type Final } from "./core/report.ts";
+import { usageSummary } from "./core/usage.ts";
 import { isDerived, type Checker, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -111,6 +113,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "GET" && path === "/api/results") return json(res, 200, readResults());
+  if (req.method === "GET" && path === "/api/usage") return json(res, 200, usageSummary());
 
   json(res, 404, { error: "not found" });
 }

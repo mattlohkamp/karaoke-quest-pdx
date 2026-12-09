@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildRow, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
 import { parseCsv } from "../src/core/csv.ts";
+import { quotaDay, readUsage, recordRequest, usageSummary } from "../src/core/usage.ts";
 import type { Hit, Service } from "../src/core/types.ts";
 
 const hit = (url: string): Hit => ({ title: "Jolene", artist: "Dolly Parton", url, match: "yes", score: 8 });
@@ -81,6 +82,29 @@ test("readResults: reads every results*.csv, round-trips writeCsv", () => {
     assert.equal(rows.length, 2);
     assert.deepEqual({ a: rows[0].a, b: rows[0].b }, { a: "1", b: "x, y" });
     assert.equal(rows[1].c, "new column");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("usage: counts per API per Pacific day, rate-limited separately, resets on a new day", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  const file = join(dir, "sub", "usage.json");
+  try {
+    // 2026-12-10 07:59 UTC is still 2026-12-09 in Pacific (UTC-8); 08:00 UTC is the next quota day.
+    const late = new Date("2026-12-10T07:59:00Z"), next = new Date("2026-12-10T08:00:00Z");
+    assert.equal(quotaDay(late), "2026-12-09");
+    assert.equal(quotaDay(next), "2026-12-10");
+    recordRequest("YouTube", false, file, late);
+    recordRequest("YouTube", false, file, late);
+    recordRequest("MusicBrainz", true, file, late);
+    recordRequest("MusicBrainz", false, file, late);
+    const u = usageSummary(file, late);
+    assert.deepEqual(u.youtube, { requests: 2, limited: 0, units: 200, limit: 10_000 });
+    assert.deepEqual(u.musicbrainz, { requests: 2, limited: 1 });
+    assert.deepEqual(readUsage(file, next).apis, {});
+    recordRequest("YouTube", false, file, next);
+    assert.equal(usageSummary(file, next).youtube.requests, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

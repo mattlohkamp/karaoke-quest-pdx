@@ -105,6 +105,13 @@ test("usage: counts per API per Pacific day, rate-limited separately, resets on 
     assert.deepEqual(readUsage(file, next).apis, {});
     recordRequest("YouTube", false, file, next);
     assert.equal(usageSummary(file, next).youtube.requests, 1);
+    // First-ever file: partial day, says since when. Rolled over to a new day: whole day, no since.
+    assert.equal(usageSummary(file, late).since, undefined); // file now holds the next day
+    assert.equal(usageSummary(file, next).since, undefined);
+    const fresh = join(dir, "fresh.json");
+    recordRequest("YouTube", false, fresh, late);
+    assert.equal(usageSummary(fresh, late).since, late.toISOString());
+    assert.equal(usageSummary(fresh, next).since, undefined);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -234,9 +234,11 @@ $("#again").addEventListener("click", () => {
 // ---------- YouTube usage (nav) ----------
 async function loadUsage() {
   try {
-    const { youtube: yt, musicbrainz: mb } = await getJson("/api/usage");
+    const { youtube: yt, musicbrainz: mb, since } = await getJson("/api/usage");
+    // Counting started partway through today: say so rather than imply a full day.
+    const period = since ? `since ${new Date(since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "today";
     const y = $("#yt-usage");
-    y.textContent = `YouTube today: ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString()} / ${yt.limit.toLocaleString()} units`;
+    y.textContent = `YouTube ${period}: ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString()} / ${yt.limit.toLocaleString()} units`;
     y.classList.toggle("warn", yt.units >= yt.limit * 0.8);
     const m = $("#mb-usage");
     m.textContent = `MusicBrainz: ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? ` · ${mb.limited} rate-limited` : ""}`;

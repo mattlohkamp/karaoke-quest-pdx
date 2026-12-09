@@ -13,9 +13,14 @@ export const YT_SEARCH_COST = 100; // search.list, the only YouTube call we make
 const FILE = join(OUT_DIR, "usage.json");
 
 export type Counter = { requests: number; limited: number };
-export type Usage = { day: string; apis: Record<string, Counter> };
+/**
+ * `since`: when counting started, if partway through `day` (the very first run, or after out/usage.json was
+ * deleted). Missing = the whole day is counted: a new day that rolls over from an existing file starts at midnight.
+ */
+export type Usage = { day: string; since?: string; apis: Record<string, Counter> };
 export type UsageSummary = {
   day: string;
+  since?: string;
   youtube: Counter & { units: number; limit: number };
   musicbrainz: Counter;
   apis: Record<string, Counter>;
@@ -26,15 +31,16 @@ export function quotaDay(at = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
-/** Today's counts; counts from an earlier day read as empty. */
+/** Today's counts; counts from an earlier day read as empty (and complete: counting ran through midnight). */
 export function readUsage(file = FILE, at = new Date()): Usage {
   const day = quotaDay(at);
+  let u: Usage;
   try {
-    const u = JSON.parse(readFileSync(file, "utf8")) as Usage;
-    if (u.day === day && u.apis && typeof u.apis === "object") return { day, apis: u.apis };
+    u = JSON.parse(readFileSync(file, "utf8")) as Usage;
   } catch {
-    // missing or unreadable: start from zero
+    return { day, since: at.toISOString(), apis: {} }; // missing or unreadable: counting starts now
   }
+  if (u.day === day && u.apis && typeof u.apis === "object") return { day, ...(u.since ? { since: u.since } : {}), apis: u.apis };
   return { day, apis: {} };
 }
 
@@ -57,6 +63,7 @@ export function usageSummary(file = FILE, at = new Date()): UsageSummary {
   const yt = u.apis.YouTube ?? zero;
   return {
     day: u.day,
+    ...(u.since ? { since: u.since } : {}),
     youtube: { ...yt, units: yt.requests * YT_SEARCH_COST, limit: YT_DAILY_UNITS },
     musicbrainz: u.apis.MusicBrainz ?? zero,
     apis: u.apis,

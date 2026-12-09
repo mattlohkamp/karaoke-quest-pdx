@@ -180,8 +180,8 @@ _Record anything non-obvious here: service quirks, dead ends, things that broke.
   - **API key:** read from an environment variable (e.g. `YOUTUBE_API_KEY`, via a git-ignored `.env`). Never commit it. With no key, the YouTube adapter returns `error` with a clear note; the other services still work.
   - Optional later: `videos.list` (1 unit) for duration or embeddability. Not needed now.
 
-- **Spike: MusicBrainz → Voicebox → CSV (2026-12-09, `spike/voicebox-spike.ts`):**
-  - Runs as plain TypeScript on Node 25 (`npm run spike`, from any folder in the project), no dependencies, no build. Appends rows to `out/spike-results.csv` (git-ignored).
+- **Spike: MusicBrainz → Voicebox → CSV (2026-12-09; since replaced by `src/`, see git history for `spike/voicebox-spike.ts`):**
+  - Ran as plain TypeScript on Node 25 with no build step. That holds for `src/` too: Node strips types, `tsc` only type-checks (`npm run typecheck`).
   - **MusicBrainz free text (`dismax=true`) is poor:** for "dancing in the dark springsteen" the top hits were covers titled "Dancing in the Dark (Springsteen)". Use **structured fields** instead: `recording:"<title>" AND artist:"<artist>"`. So the GUI should ask for title and artist separately, or split the input before querying.
   - **One song = many recordings.** Springsteen's song comes back as hundreds of recordings (mostly live). Group by core title + primary artist (first `artist-credit` name, so "Bruce Springsteen & The E Street Band" merges with "Bruce Springsteen") and rank groups by recording count. That gives a clean pick list: title-only "dancing in the dark" → Springsteen, 4Tune 500, Sinatra, Garner, Bennett…
   - The spike's `mbid` is the group's earliest recording, which can be an odd one (e.g. the 1984 *extended remix*). For a real canonical id, look at MusicBrainz **works** or **release groups** later.
@@ -189,5 +189,11 @@ _Record anything non-obvious here: service quirks, dead ends, things that broke.
   - **Voicebox:** combined `"<artist> <title>"` query → exact hit (Springsteen → song 2012). When the combined query finds nothing (Sinatra), fall back to title only and let scoring show there's no artist match. Voicebox has no Sinatra or Esquivel version; the spike correctly reported `no`.
   - **Windows + Node quirk:** calling `process.exit()` while readline still holds stdin crashes libuv (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`). Set `process.exitCode` and close readline instead.
   - **Piped input:** `readline/promises` `question()` drops lines that arrive before it's called. Read lines through the async iterator instead; then both a terminal and piped answers work.
+
+- **CLI with all services, smoke test (2026-12-09):** `npm start -- --auto "<title>" "<artist>"` across Dancing in the Dark, Mr. Brightside, Don't Stop Believin', Hey Ya!, Single Ladies (Put a Ring on It), Livin' on a Prayer, Valerie, Total Eclipse of the Heart, Jolene: every reachable service matched every song (apostrophes, "The" bands, "Last, First" artists, accents, parenthetical titles all fine). Flexible Heart (Jaakko Eino Kalevi): `no` everywhere, correctly.
+  - **Variants tie without a tiebreak.** Ignoring parentheticals makes "Valerie" and "Valerie (Live BBC Radio 1…)" equal, and the live one came first. Fixed: +1 score when the full title matches too.
+  - **Songbook matters at Baby Ketten:** Amy Winehouse's Valerie exists only in the private rooms (3 variants: '68, acoustic, with Mark Ronson); the main room has none. The hit detail shows which songbook.
+  - Voicebox and Punchbowl return the same song ids for shared songs (Valerie = 69803 on both), but Punchbowl's catalog is smaller, so results can differ.
+  - `--env-file-if-exists=.env` makes Node print ".env not found. Continuing without it." when there's no .env. `.env.example` (committed) documents the keys; copy it to `.env` (git-ignored). An empty `YOUTUBE_API_KEY=` counts as unset.
 
 - **Headless browsers on this machine (2026-12-09):** Any Playwright/Puppeteer use (adapters, tests, scripts, subagents) must use the one permanent profile `%USERPROFILE%\.cache\botb-chrome-profile` (Playwright `launchPersistentContext`, Puppeteer `userDataDir`). Never use a temporary or default profile. Launch one browser at a time and reuse it across all adapters and a whole batch; this means adapters share a single browser instance rather than each launching their own. New profiles trigger Windows sign-in checks, and 10 failures lock the account. Prefer plain HTTP/JSON over a browser whenever possible.

@@ -8,17 +8,29 @@ _Last updated: 2026-12-09_
 
 ## Now
 
-- Original five services investigated; no browser needed. Adding more Portland venues: Capitol blocked (API host down); Hallway PDX runs KaraFun. Spike done: `spike/voicebox-spike.ts` runs MusicBrainz → confirm → Voicebox → confirm → CSV (see PLAN Lessons). Next: Phase 0 scaffold; get a YouTube API key.
+- CLI checks all services: `npm start` (MusicBrainz → confirm → all services in parallel → confirm per service → CSV row in `out/results.csv`). Smoke-tested on 10 songs (see PLAN Lessons). Next: GUI; YouTube needs an API key to test.
+
+## Handoff (2026-12-09)
+
+Project renamed karaoke-quest → **karaoke-quest-pdx** (README, package.json, User-Agent). The folder and the GitHub repo are being renamed to match; Claude Code session history doesn't follow a folder rename, so start from this file and PLAN.md.
+
+Next session, in order:
+1. Check `git remote -v` points at `https://github.com/mattlohkamp/karaoke-quest-pdx.git`, and whether local commits are pushed.
+2. YouTube API key: Google Cloud project `karaoke-quest-pdx` → enable YouTube Data API v3 → Credentials → API key (restrict it to that API) → paste into `.env` as `YOUTUBE_API_KEY=` (template: `.env.example`).
+3. Test the YouTube checker live: `npm start -- --auto "Jolene" "Dolly Parton"`. It's written from the API docs and never run against the real API; adjust `src/services/youtube.ts` and PLAN Lessons → YouTube with what you find.
+4. Then: GUI (Phase 1).
 
 ## Phase 0: Setup
-- [x] Spike: one song, MusicBrainz → Voicebox → CSV (CLI, `spike/voicebox-spike.ts`)
+- [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)
 - [x] Choose direction: TypeScript/Node, local web GUI; headless browser only if a service needs it
-- [ ] Scaffold server, web UI, shared types (Song, Adapter, Result)
-- [ ] Test runner, lint, format
+- [x] Scaffold shared types, resolver, services, CLI (`src/core`, `src/resolve`, `src/services`, `src/cli.ts`)
+- [ ] Scaffold server and web UI
+- [x] Test runner (`npm test`, node:test) and type-check (`npm run typecheck`, tsc)
+- [ ] Lint, format
 - [-] Playwright with permanent profile (not needed so far; see PLAN Decisions)
 
 ## Phase 1: One song
-- [ ] MusicBrainz resolver
+- [x] MusicBrainz resolver (`src/resolve/musicbrainz.ts`)
 - [ ] GUI: search and confirm song
 - [x] Investigate services
   - [x] Baby Ketten Klub — JSON API, two songbooks (see PLAN Lessons)
@@ -28,16 +40,17 @@ _Last updated: 2026-12-09_
   - [~] Capitol — Karanook platform JSON API; API host has no DNS, blocked (see PLAN Lessons)
   - [x] Hallway PDX — runs KaraFun; copies KaraFun's result (see PLAN Architecture: derived services)
   - [x] YouTube — Data API v3 search, key required; untested live (see PLAN Lessons)
-- [ ] Adapters (order: Baby Ketten, Voicebox/Punchbowl platform, KaraFun, YouTube)
-  - [ ] Baby Ketten Klub
-  - [ ] Voicebox Lounge + Punchbowl Social (one platform adapter, two configs)
-  - [ ] KaraFun
+- [~] Adapters
+  - [x] Baby Ketten Klub
+  - [x] Voicebox Lounge + Punchbowl Social (one platform adapter, two configs)
+  - [x] KaraFun
   - [ ] Capitol (Karanook platform adapter), once its API is reachable
-  - [ ] Hallway PDX (derived from KaraFun; no adapter, just config)
-  - [ ] YouTube
+  - [x] Hallway PDX (derived from KaraFun; no adapter, just config)
+  - [~] YouTube: written, untested until there's an API key
+- [x] CLI: one song, all services, confirm per service, CSV row (stand-in for the GUI)
 - [ ] GUI: streamed results with accept/reject, final summary
 - [ ] Store confirmations
-- [ ] Tests with fixtures
+- [x] Tests with fixtures (handwritten, small; no live calls)
 
 ## Phase 2: A list
 - [ ] List input (paste or file)

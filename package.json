@@ -1,5 +1,5 @@
 {
-  "name": "karaoke-quest",
+  "name": "karaoke-quest-pdx",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,15 @@
     "node": ">=23.6"
   },
   "scripts": {
-    "spike": "node spike/voicebox-spike.ts"
+    "start": "node --env-file-if-exists=.env src/cli.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
   }
 }

@@ -1,4 +1,4 @@
-# karaoke-quest
+# karaoke-quest-pdx
 
 Unified karaoke search for songs to sing in Portland, OR.
 
@@ -10,13 +10,22 @@ Search for a song, confirm which one you mean, and see whether you can sing it a
 - Punchbowl Social
 - Voicebox Lounge
 - KaraFun
+- Hallway PDX (runs KaraFun)
 - YouTube
 
 ## Usage
 
-Try the spike (Node 23.6+): `npm run spike` from anywhere in the project. It checks one song against Voicebox and writes `out/spike-results.csv`.
+Command line for now (Node 23.6+):
 
-Planned: run the app, open it in your browser, then:
+```
+npm install
+npm start                                   # asks for a song, then for each service's matches
+npm start -- --auto "Jolene" "Dolly Parton"  # no questions: top song, likely matches
+```
+
+Each run adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
+
+Planned GUI: run the app, open it in your browser, then:
 
 1. Type an artist and/or title.
 2. Pick the right song from the matches.

@@ -21,9 +21,12 @@ export type Hit = {
   score: number;
   /** Service-specific extra, e.g. "main room + private rooms". */
   detail?: string;
+  /** The service lists the song but it can't be sung yet (KaraFun "Not yet available"). */
+  unavailable?: boolean;
 };
 
-export type Status = "yes" | "maybe" | "no" | "error";
+/** `unavailable`: the service lists the song, but it can't be sung yet. */
+export type Status = "yes" | "maybe" | "unavailable" | "no" | "error";
 
 /** What one service check found, before the user signs off. */
 export type Result = {
@@ -57,14 +60,25 @@ export function isDerived(s: Service): s is Derived {
   return "sameAs" in s;
 }
 
-/** Best status among hits: any yes → yes, any maybe → maybe, else no. */
+/** Best status among hits: an available yes → yes, available maybe → maybe, a listed-but-unavailable match → unavailable, else no. */
 export function statusFromHits(hits: Hit[]): Status {
-  if (hits.some((h) => h.match === "yes")) return "yes";
-  if (hits.some((h) => h.match === "maybe")) return "maybe";
+  const singable = hits.filter((h) => !h.unavailable);
+  if (singable.some((h) => h.match === "yes")) return "yes";
+  if (singable.some((h) => h.match === "maybe")) return "maybe";
+  if (hits.some((h) => h.unavailable && h.match !== "no")) return "unavailable";
   return "no";
 }
 
-/** Keep likely hits only, best first. */
+/** Status of the hits the user accepted: any singable → yes, only unavailable ones → unavailable, none → no. */
+export function statusFromAccepted(accepted: Hit[]): Status {
+  if (accepted.some((h) => !h.unavailable)) return "yes";
+  return accepted.length ? "unavailable" : "no";
+}
+
+/** Keep likely hits only, best first; singable before unavailable. */
 export function keepLikely(hits: Hit[], max = 15): Hit[] {
-  return hits.filter((h) => h.match !== "no").sort((a, b) => b.score - a.score).slice(0, max);
+  return hits
+    .filter((h) => h.match !== "no")
+    .sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable) || b.score - a.score)
+    .slice(0, max);
 }

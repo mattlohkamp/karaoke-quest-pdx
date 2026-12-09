@@ -94,14 +94,18 @@ function pickSong(s) {
   };
 }
 
-/** Status after sign-off. Untouched cards keep the guess: likely hits → yes, only possible hits → maybe. */
+/**
+ * Status after sign-off. Ticked hits decide: any singable → yes, only "not yet available" ones → unavailable.
+ * With nothing ticked, an untouched card keeps the service's guess (maybe / unavailable); a touched one is no.
+ */
 function statusOf(c) {
   const r = c.result;
   if (!r) return "checking";
   if (r.status === "error") return "error";
   if (!r.hits.length) return "no";
-  if (c.accepted.length) return "yes";
-  return c.touched ? "no" : "maybe";
+  const shown = r.hits.slice(0, MAX_SHOWN);
+  if (c.accepted.length) return c.accepted.some((i) => !shown[i].unavailable) ? "yes" : "unavailable";
+  return c.touched ? "no" : r.status;
 }
 
 function renderCards() {
@@ -127,7 +131,7 @@ function renderCards() {
       body = `<ul class="hits">${shown.map((h, i) => {
         const on = c.accepted.includes(i);
         const pref = c.accepted[0] === i;
-        return `<li class="${on ? "on" : ""}">
+        return `<li class="${on ? "on" : ""}${h.unavailable ? " unavailable" : ""}">
           <label><input type="checkbox" data-svc="${esc(svc.id)}" data-i="${i}" ${on ? "checked" : ""}>
             <span>${h.match === "yes" ? `<span class="likely" title="Likely match">●</span> ` : ""}${esc(h.title)} <span class="hint">— ${esc(h.artist)}${h.detail ? ` · ${esc(h.detail)}` : ""}</span></span></label>
           <span class="hit-actions">
@@ -181,8 +185,8 @@ function finalOf(c) {
   const shown = r.hits.slice(0, MAX_SHOWN);
   const [preferred, ...alternates] = c.accepted.map((i) => shown[i]);
   const status = statusOf(c);
-  // An untouched "maybe" card has no accepted hit: link the best guess, as the CLI does.
-  if (status === "maybe") return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
+  // An untouched card with nothing ticked: link the best guess, as the CLI does.
+  if (!c.accepted.length && (status === "maybe" || status === "unavailable")) return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
   return { status, preferred, alternates, searchUrl: r.searchUrl, note: r.note };
 }
 

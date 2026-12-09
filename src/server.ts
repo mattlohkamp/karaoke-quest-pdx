@@ -49,7 +49,7 @@ function parseSong(v: unknown): Song {
   return { title: s.title, artist: s.artist, mbid: typeof s.mbid === "string" ? s.mbid : undefined };
 }
 
-const STATUSES: Status[] = ["yes", "maybe", "no", "error"];
+const STATUSES: Status[] = ["yes", "maybe", "unavailable", "no", "error"];
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", `http://${HOST}`);

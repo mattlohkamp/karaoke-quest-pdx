@@ -31,7 +31,7 @@ npm start                                   # asks for a song, then for each ser
 npm start -- --auto "Jolene" "Dolly Parton"  # no questions: top song, likely matches
 ```
 
-Either way, each song you save adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `no` / `error`), the preferred link, and alternates. For YouTube it saves only the status and a YouTube search link, never video links (YouTube's API rules limit storing its data). YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
+Either way, each song you save adds a row to `out/results.csv`: per service, a status (`yes` / `maybe` / `unavailable` / `no` / `error`; `unavailable` = the service lists the song but you can't sing it yet), the preferred link, and alternates. For YouTube it saves only the status and a YouTube search link, never video links (YouTube's API rules limit storing its data). YouTube needs `YOUTUBE_API_KEY`: copy `.env.example` to `.env` and fill it in.
 
 Later: paste a list of songs and get a table, one row per song and one column per service.
 

@@ -10,6 +10,7 @@
   --yes: #15803d;
   --maybe: #a16207;
   --no: #6b6560;
+  --unavailable: #7c5cbf;
   --error: #b91c1c;
   --on: #fdf2f6;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -28,6 +29,7 @@
     --yes: #4ade80;
     --maybe: #facc15;
     --no: #a39dab;
+    --unavailable: #b9a2f0;
     --error: #f87171;
     --on: #2e2230;
   }
@@ -86,6 +88,7 @@ button[type=submit], #save, #again { background: var(--accent); color: var(--acc
 .hits { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
 .hits li { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.3rem 0.4rem; border-radius: 6px; }
 .hits li.on { background: var(--on); }
+.hits li.unavailable label > span { font-style: italic; }
 .hits label { display: flex; gap: 0.45rem; align-items: baseline; cursor: pointer; min-width: 0; }
 .hits label > span { overflow-wrap: anywhere; }
 .hits input { accent-color: var(--accent); }
@@ -98,6 +101,7 @@ button[type=submit], #save, #again { background: var(--accent); color: var(--acc
 .badge { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; }
 .badge.yes { color: var(--yes); }
 .badge.maybe { color: var(--maybe); }
+.badge.unavailable { color: var(--unavailable); border-style: dotted; }
 .badge.no { color: var(--no); }
 .badge.error { color: var(--error); }
 .badge.checking { color: var(--muted); border-style: dashed; }

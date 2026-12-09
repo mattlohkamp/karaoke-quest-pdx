@@ -6,7 +6,7 @@ import * as vb from "../src/services/vbsongs.ts";
 import * as yt from "../src/services/youtube.ts";
 import { SERVICES } from "../src/services/index.ts";
 import { groupRecordings, buildQuery } from "../src/resolve/musicbrainz.ts";
-import { isDerived } from "../src/core/types.ts";
+import { isDerived, keepLikely, statusFromAccepted, statusFromHits } from "../src/core/types.ts";
 
 const song = { title: "Dancing in the Dark", artist: "Bruce Springsteen" };
 
@@ -99,4 +99,32 @@ test("MusicBrainz: groups recordings into songs by title + primary artist", () =
 test("services: derived services point at a real checker", () => {
   const ids = new Set(SERVICES.filter((s) => !isDerived(s)).map((s) => s.id));
   for (const s of SERVICES) if (isDerived(s)) assert.ok(ids.has(s.sameAs), `${s.id} → ${s.sameAs}`);
+});
+
+test("KaraFun: 'Not yet available' suggestion rows become unavailable hits with no link", () => {
+  const html = `
+    <div class="song flex gap-3 song--suggest"><a class="suggest-vote" id="410637" href="/my/login.html"><svg></svg></a>
+      <div><div><p class="text4 text-label-title truncate block">Call the Ships to Port</p></div>
+      <div><span class="text5 text-label-subtitle truncate">Covenant</span> - <span class="text5 whitespace-nowrap">
+        Not yet available
+      </span></div></div></div>`;
+  const rows = kf.parseSearch(html);
+  assert.deepEqual(rows, [{ title: "Call the Ships to Port", artist: "Covenant", unavailable: true }]);
+  const hits = kf.toHits({ title: "Call the Ships to Port", artist: "Covenant" }, rows);
+  assert.equal(hits[0].match, "yes");
+  assert.equal(hits[0].unavailable, true);
+  assert.equal(hits[0].url, undefined);
+  assert.equal(hits[0].detail, "Not yet available");
+});
+
+test("status: singable beats unavailable; unavailable beats no", () => {
+  const h = (match: "yes" | "maybe" | "no", unavailable = false) => ({ title: "t", artist: "a", match, score: 1, unavailable });
+  assert.equal(statusFromHits([h("yes", true)]), "unavailable");
+  assert.equal(statusFromHits([h("yes", true), h("maybe")]), "maybe");
+  assert.equal(statusFromHits([h("yes", true), h("yes")]), "yes");
+  assert.equal(statusFromHits([h("no", true)]), "no");
+  assert.equal(statusFromAccepted([h("yes", true)]), "unavailable");
+  assert.equal(statusFromAccepted([h("yes", true), h("maybe")]), "yes");
+  assert.equal(statusFromAccepted([]), "no");
+  assert.deepEqual(keepLikely([h("yes", true), h("maybe")]).map((x) => x.unavailable), [false, true]);
 });

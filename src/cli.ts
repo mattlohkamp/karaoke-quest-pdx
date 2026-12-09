@@ -9,7 +9,7 @@ import { relative } from "node:path";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import { buildRow, fillDerived, runCheck, writeCsv, type Final } from "./core/report.ts";
-import { isDerived, type Checker, type Hit, type Result, type Song } from "./core/types.ts";
+import { isDerived, statusFromAccepted, type Checker, type Hit, type Result, type Song } from "./core/types.ts";
 
 const MAX_SHOWN = 10;
 
@@ -85,8 +85,8 @@ async function confirmHits(name: string, r: Result): Promise<Final> {
   const starred = shown.filter((h) => h.match === "yes");
   if (auto) {
     // Unconfirmed: starred hits count as yes; maybes stay maybe.
-    if (starred.length) return { status: "yes", preferred: starred[0], alternates: starred.slice(1) };
-    return { status: "maybe", preferred: shown[0], alternates: shown.slice(1) };
+    if (starred.length) return { status: statusFromAccepted(starred), preferred: starred[0], alternates: starred.slice(1) };
+    return { status: r.status, preferred: shown[0], alternates: shown.slice(1) };
   }
   console.log(`\n${name} (* = likely match):`);
   shown.forEach((h, i) =>
@@ -101,7 +101,7 @@ async function confirmHits(name: string, r: Result): Promise<Final> {
     accepted = [...new Set(ans.split(/[ ,]+/).map((n) => shown[Number(n) - 1]).filter((h): h is Hit => !!h))];
   }
   const [preferred, ...alternates] = accepted;
-  return preferred ? { status: "yes", preferred, alternates } : { status: "no", alternates: [] };
+  return { status: statusFromAccepted(accepted), preferred, alternates };
 }
 
 // ---------- main ----------
@@ -120,7 +120,7 @@ async function main() {
   for (const s of SERVICES) {
     const f = finals.get(s.id)!;
     const via = isDerived(s) ? ` (via ${SERVICES.find((x) => x.id === s.sameAs)?.name})` : "";
-    console.log(`  ${s.name.padEnd(17)} ${f.status.padEnd(6)} ${f.preferred?.url ?? f.note ?? ""}${via}`);
+    console.log(`  ${s.name.padEnd(17)} ${f.status.padEnd(11)} ${f.preferred?.url ?? (f.status === "unavailable" ? f.searchUrl : f.note) ?? ""}${via}`);
   }
   const row = buildRow(SERVICES, { title: inputTitle, artist: inputArtist }, song, finals);
   const file = writeCsv(row);

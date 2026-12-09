@@ -49,7 +49,8 @@ export function buildRow(
       row[`${s.id}_alts`] = "";
       continue;
     }
-    row[`${s.id}_url`] = f.preferred?.url ?? "";
+    // An unavailable song has no page of its own: link the service's search instead.
+    row[`${s.id}_url`] = f.preferred?.url ?? (f.status === "unavailable" ? f.searchUrl ?? "" : "");
     row[`${s.id}_alts`] = f.alternates.map((h) => h.url ?? "").filter(Boolean).join(" ");
   }
   return row;

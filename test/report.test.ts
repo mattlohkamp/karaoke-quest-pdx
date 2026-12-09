@@ -56,3 +56,13 @@ test("writeCsv: header once, quotes cells with commas", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("buildRow: an unavailable song links the service's search", () => {
+  const f = finals();
+  f.set("karafun", { status: "unavailable", preferred: { ...hit(""), url: undefined, unavailable: true }, alternates: [], searchUrl: "https://kf/search?q=x" });
+  fillDerived(services, f);
+  const row = buildRow(services, { title: "x", artist: "" }, song, f);
+  assert.equal(row.karafun, "unavailable");
+  assert.equal(row.karafun_url, "https://kf/search?q=x");
+  assert.equal(row.hallway, "unavailable");
+});

@@ -12,7 +12,9 @@ _Last updated: 2026-12-09_
 
 ## Handoff (2026-12-09)
 
-Project renamed karaoke-quest → **karaoke-quest-pdx** (README, package.json, User-Agent). The folder and the GitHub repo are being renamed to match; Claude Code session history doesn't follow a folder rename, so start from this file and PLAN.md.
+Project renamed karaoke-quest → **karaoke-quest-pdx** (README, package.json, User-Agent, GitHub repo, and the local folder, now `D:\work\projects\karaoke-quest-pdx`). Claude Code session history doesn't follow a folder rename, so start from this file and PLAN.md.
+
+Start a session by double-clicking `start-claude.bat` (git pull, claude update, claude).
 
 Next session, in order:
 1. ~~GitHub~~ Done 2026-12-09: repo renamed to `mattlohkamp/karaoke-quest-pdx` (public), `origin` = `git@github.com:mattlohkamp/karaoke-quest-pdx.git`, `main` pushed. Git uses Windows OpenSSH (`core.sshCommand`, global) so SSH auth goes through the Bitwarden SSH agent (key "GitHub (mattlohkamp)"); pushes may ask for approval in Bitwarden.

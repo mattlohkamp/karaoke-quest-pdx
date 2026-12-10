@@ -386,6 +386,32 @@ nav a.current {
   width: 100%;
   font-size: 0.92rem;
 }
+/* Song list: fixed column widths, so filtering never moves the data around. Song takes what's left; below
+   ~83rem the table scrolls sideways rather than squeezing it (Song keeps ~14rem). Venue columns fit the widest
+   badge ("REQUESTED +1"). */
+#list-table {
+  table-layout: fixed;
+  min-width: 83rem;
+}
+#list-table .col-sel,
+#list-table .col-fav {
+  width: 2.4rem;
+}
+#list-table .col-song_artist {
+  width: 12%;
+}
+#list-table .col-venue {
+  width: 6.8rem;
+}
+#list-table .col-checked_at {
+  width: 5.5rem;
+}
+#list-table .col-actions {
+  width: 8rem; /* room for the trash button's "Delete?" step */
+}
+#list-table td {
+  overflow-wrap: anywhere;
+}
 .results-table th,
 .results-table td {
   padding: 0.4rem 0.5rem;

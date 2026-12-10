@@ -261,6 +261,11 @@ function renderHead() {
   const cols = columns();
   const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? "\u00a0▲" : "\u00a0▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
+  // Fixed column widths (CSS: table-layout fixed), so filtering doesn't make the columns jump around.
+  const table = $("#list-table");
+  const colgroup =
+    table.querySelector("colgroup") ?? table.insertBefore(document.createElement("colgroup"), table.firstChild);
+  colgroup.innerHTML = cols.map((c) => `<col class="col-${c.status ? "venue" : c.key.replace(/^_/, "")}" />`).join("");
   $("#list-table thead").innerHTML = `
     <tr>${cols.map((c) => (c.status ? onlyHead(c) : c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>`;
 }

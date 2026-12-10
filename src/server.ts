@@ -11,6 +11,7 @@
 //   POST /api/save  { input, song, finals, signOffs }
 //                                              append the CSV row and remember the sign-off; returns { file, row, key, lists }
 //   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
+//   GET  /api/version                          { version }: changes whenever saved results, favorites or lists change
 //   GET  /api/lists                            { favorites: [songKey], playlists: [{ id, name, songs: [songKey] }] }
 //   POST /api/favorite { key, on }             star or unstar a song; these POSTs all return the lists
 //   POST /api/playlists { name }               new playlist
@@ -23,7 +24,7 @@
 
 import "./core/env.ts"; // first: .env before anything reads process.env
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
@@ -107,6 +108,19 @@ const STATUSES: Status[] = ["yes", "maybe", "unavailable", "no", "error"];
 
 /** A string of reasonable length (ids, song keys, names), else undefined. */
 const shortStr = (v: unknown) => (typeof v === "string" && v.length <= 500 ? v : undefined);
+
+/** Modification times (and sizes) of the files behind the Song list: cheap to compute, changes on every save. */
+function dataVersion(): string {
+  if (!existsSync(OUT_DIR)) return "";
+  return readdirSync(OUT_DIR)
+    .filter((f) => /^results.*\.csv$/.test(f) || f === "store.json")
+    .toSorted()
+    .map((f) => {
+      const st = statSync(join(OUT_DIR, f));
+      return `${f}:${st.mtimeMs}:${st.size}`;
+    })
+    .join("|");
+}
 
 const LIST_ROUTES = new Set([
   "/api/favorite",
@@ -227,6 +241,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "GET" && path === "/api/lists") return json(res, 200, store.lists(USER));
+  if (req.method === "GET" && path === "/api/version") return json(res, 200, { version: dataVersion() });
 
   if (req.method === "POST" && LIST_ROUTES.has(path)) {
     const body: unknown = JSON.parse(await readBody(req));

@@ -1,5 +1,5 @@
-// Song list view (#list): every saved song as a table, one row per song (its latest check), or every check
-// with "Show every check". Favorites (☆) sort first unless turned off; "Show" picks all songs, favorites, or one
+// Song list view (#list): every saved song as a table, one row per song (its latest check), refreshed by itself
+// when the saved data changes. Favorites (☆) sort first unless turned off; "Show" picks all songs, favorites, or one
 // named list. Click a header to sort; filter by text and per-service status. Row buttons (show on hover or
 // keyboard focus): add to lists, check again (a "recheck" event that app.js handles), delete (two clicks).
 // Plain browser JS, no build step. Favorites and lists live in the server's store, keyed by song_key.
@@ -35,7 +35,7 @@ let armed = null; // { button, timer, html }: a button clicked once, waiting for
 let popKey = null; // song_key whose "add to lists" popover is open
 
 // View settings, kept across visits.
-const prefs = { show: "all", favFirst: true, history: false, ...readPrefs() };
+const prefs = { show: "all", favFirst: true, ...readPrefs() };
 function readPrefs() {
   try {
     return JSON.parse(localStorage.getItem("songlist") ?? "{}");
@@ -89,14 +89,16 @@ function route() {
 window.addEventListener("hashchange", route);
 
 // ---------- data ----------
-async function load() {
-  say("Loading…");
+async function load({ quiet = false } = {}) {
+  if (!quiet) say("Loading…");
   try {
-    const [svc, data, l] = await Promise.all([
+    const [v, svc, data, l] = await Promise.all([
+      fetch("/api/version").then((r) => r.json()),
       fetch("/api/services").then((r) => r.json()),
       fetch("/api/results").then((r) => r.json()),
       fetch("/api/lists").then((r) => r.json()),
     ]);
+    version = v.version; // read first, so a change during the load still shows up on the next poll
     rows = data;
     lists = l;
     // Service columns: the current services, plus any older ones found in saved rows (a column with an _url twin).
@@ -116,15 +118,13 @@ const listsOf = (key) => lists.playlists.filter((p) => p.songs.includes(key));
 const currentList = () => lists.playlists.find((p) => p.id === prefs.show);
 
 function visibleRows() {
-  let list = rows;
-  if (!prefs.history) {
-    const latest = new Map();
-    for (const r of list) {
-      const k = r.song_key;
-      if (!latest.has(k) || (r.checked_at ?? "") > (latest.get(k).checked_at ?? "")) latest.set(k, r);
-    }
-    list = [...latest.values()];
+  // One row per song: its latest check. (Older checks stay in the CSV.)
+  const latest = new Map();
+  for (const r of rows) {
+    const k = r.song_key;
+    if (!latest.has(k) || (r.checked_at ?? "") > (latest.get(k).checked_at ?? "")) latest.set(k, r);
   }
+  let list = [...latest.values()];
   if (prefs.show === "fav") list = list.filter((r) => isFav(r.song_key));
   else if (prefs.show !== "all") {
     const p = currentList();
@@ -175,7 +175,6 @@ function renderTools() {
   ].join("");
   $("#show").value = prefs.show;
   $("#fav-first").checked = prefs.favFirst;
-  $("#history").checked = prefs.history;
   const p = currentList();
   $("#list-rename").hidden = !p;
   $("#list-delete").hidden = !p;
@@ -217,11 +216,9 @@ function cell(c, r, i) {
     return `<td><button type="button" class="fav${on ? " on" : ""}" data-i="${i}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}">${on ? STAR_FILLED : STAR}</button></td>`;
   }
   if (c.key === "_actions") {
-    const n = prefs.history ? 1 : rows.filter((x) => x.song_key === r.song_key).length;
-    const what = n > 1 ? `all ${n} checks of ${song}` : `this check of ${song}`;
     const btn = (cls, label, icon) =>
       `<button type="button" class="row-action ${cls}" data-i="${i}" title="${esc(label)}" aria-label="${esc(label)}">${icon}</button>`;
-    return `<td class="row-actions nowrap">${btn("lists", `Add ${song} to a list`, LIST_PLUS)}${btn("refresh", `Check ${song} again`, REFRESH)}${btn("delete", `Delete ${what}`, TRASH)}</td>`;
+    return `<td class="row-actions nowrap">${btn("lists", `Add ${song} to a list`, LIST_PLUS)}${btn("refresh", `Check ${song} again`, REFRESH)}${btn("delete", `Delete ${song}`, TRASH)}</td>`;
   }
   if (c.key === "song_title") {
     const tags = listsOf(r.song_key)
@@ -263,13 +260,10 @@ function renderBody() {
         )
         .join("")
     : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`;
-  // Only what matters: "4 songs", "2 of 4 songs" when filtered; with every check shown, "7 checks of 4 songs".
+  // Only what matters: "4 songs", or "2 of 4 songs" when filtered.
   const songs = new Set(rows.map((r) => r.song_key)).size;
   const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
-  const total = prefs.history ? rows.length : songs;
-  const unit = prefs.history ? "check" : "song";
-  if (list.length < total) say(`${list.length} of ${n(total, unit)}`);
-  else say(prefs.history ? `${n(rows.length, "check")} of ${n(songs, "song")}` : n(songs, "song"));
+  say(list.length < songs ? `${list.length} of ${n(songs, "song")}` : n(songs, "song"));
 }
 
 function refresh() {
@@ -377,8 +371,8 @@ $("#list-table").addEventListener("click", async (e) => {
     // First click arms the button; a second click within a few seconds deletes.
     if (armed?.button !== b) return arm(b, `${TRASH} Delete?`);
     disarm();
-    // When a row stands for the song, delete every check of it.
-    const targets = prefs.history ? [r] : rows.filter((x) => x.song_key === r.song_key);
+    // A row stands for the song: delete every saved check of it.
+    const targets = rows.filter((x) => x.song_key === r.song_key);
     b.disabled = true;
     try {
       await post("/api/results/delete", {
@@ -407,11 +401,6 @@ $("#show").addEventListener("change", () => {
 });
 $("#fav-first").addEventListener("change", () => {
   prefs.favFirst = $("#fav-first").checked;
-  savePrefs();
-  renderBody();
-});
-$("#history").addEventListener("change", () => {
-  prefs.history = $("#history").checked;
   savePrefs();
   renderBody();
 });
@@ -490,6 +479,21 @@ $("#filter").addEventListener("keydown", (e) => {
   }
 });
 $("#filter-clear").addEventListener("click", clearFilter);
-$("#reload").addEventListener("click", load);
+
+// ---------- keep up with changes made elsewhere (another tab, the CLI) ----------
+// While the list is on screen, ask the server every few seconds whether the saved data changed (a cheap version
+// string), and reload only when it did. Skip a beat while the user is mid-action, so nothing moves under them.
+let version = null;
+async function poll() {
+  if ($("#view-list").hidden || document.hidden) return;
+  if (popKey || armed || naming || document.activeElement?.closest?.("#list-table select")) return;
+  try {
+    const v = (await (await fetch("/api/version")).json()).version;
+    if (version !== null && v !== version) await load({ quiet: true });
+  } catch {
+    // server restarting or stopped: try again next time
+  }
+}
+setInterval(() => void poll(), 4000);
 
 route();

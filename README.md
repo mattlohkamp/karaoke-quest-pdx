@@ -29,7 +29,7 @@ Needs Node 23.6+. Run `npm install` once.
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
 - "Show" picks all songs, your favorites, or one of your lists. "New list" makes a list; pick a list to rename or delete it (its songs stay saved).
 - Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
-- "Show every check" lists each saved check instead of one row per song.
+- It updates by itself when something is saved elsewhere (another tab, the command line).
 
 **On the command line:**
 

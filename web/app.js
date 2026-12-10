@@ -263,19 +263,19 @@ $("#save").addEventListener("click", async () => {
   const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
   const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
   try {
-    const { file, row, key, lists } = await getJson("/api/save", {
+    const { row, key, lists } = await getJson("/api/save", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ input, song, finals, signOffs }),
     });
-    showSummary(row, file, key, lists);
+    showSummary(row, key, lists);
   } catch (err) {
     $("#save").disabled = false;
     $("#save-msg").textContent = `Save failed: ${err.message}`;
   }
 });
 
-function showSummary(row, file, key, lists) {
+function showSummary(row, key, lists) {
   show("#results", false);
   show("#summary");
   $("#summary-title").textContent = `${song.title} — ${song.artist}`;
@@ -290,24 +290,36 @@ function showSummary(row, file, key, lists) {
     </tr>`;
     })
     .join("");
-  $("#summary-file").textContent = `Saved a row to ${file}.`;
+  $("#summary-msg").textContent = "";
   // Favorite it or put it in a list right away, without going to the Song list.
   mountListPicker($("#summary-lists"), {
     key,
     title: "Favorite, or add to a list",
     lists,
     onError: (err) => {
-      $("#summary-file").textContent = `Couldn't change the lists: ${err.message}`;
+      $("#summary-msg").textContent = `Couldn't change the lists: ${err.message}`;
     },
   });
 }
 
-$("#again").addEventListener("click", () => {
-  show("#summary", false);
-  $("#search-form").reset();
-  location.hash = "";
-  $("#search-form input[name=q]").focus();
+// ---------- the search box's ✕ (and Esc) ----------
+const q = () => $("#search-form input[name=q]");
+function syncClear() {
+  $("#q-clear").hidden = !q().value;
+}
+function clearSearch() {
+  q().value = "";
+  syncClear();
+  q().focus();
+}
+q().addEventListener("input", syncClear);
+q().addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && q().value) {
+    e.preventDefault();
+    clearSearch();
+  }
 });
+$("#q-clear").addEventListener("click", clearSearch);
 
 // ---------- YouTube usage (nav) ----------
 async function loadUsage() {
@@ -336,6 +348,7 @@ window.addEventListener("recheck", (e) => {
     location.hash = ""; // back to the Check view
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
+    syncClear();
     show("#songs", false);
     show("#summary", false);
     pickSong(s);

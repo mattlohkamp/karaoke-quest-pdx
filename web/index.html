@@ -33,7 +33,19 @@
         <form id="search-form" autocomplete="off">
           <label
             >Song <span class="hint">(title, and the artist if you know it, in any order)</span>
-            <input name="q" required placeholder="Jolene Dolly Parton" />
+            <span class="search-box">
+              <input name="q" type="search" required placeholder="Jolene Dolly Parton" />
+              <button
+                id="q-clear"
+                type="button"
+                class="clear"
+                aria-label="Clear search"
+                title="Clear search (Esc)"
+                hidden
+              >
+                ✕
+              </button>
+            </span>
           </label>
           <button type="submit">Search</button>
         </form>
@@ -63,9 +75,7 @@
         <h2 id="summary-title"></h2>
         <table id="summary-table"></table>
         <div id="summary-lists" class="summary-lists"></div>
-        <p id="summary-file" class="hint"></p>
-        <button id="again" type="button">Add another song</button>
-        <a href="#list">See the song list</a>
+        <p id="summary-msg" class="error" role="status"></p>
       </section>
     </main>
 

@@ -65,6 +65,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
   "/listpicker.js": ["listpicker.js", "text/javascript; charset=utf-8"],
+  "/icons.js": ["icons.js", "text/javascript; charset=utf-8"],
 };
 
 // A fresh id per server start: `npm run gui` restarts the server whenever src/ changes.

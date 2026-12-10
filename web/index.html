@@ -58,7 +58,13 @@
 
       <section id="results" hidden>
         <div class="results-head">
-          <h2 id="results-title"></h2>
+          <div class="title-row">
+            <h2 id="results-title"></h2>
+            <span id="song-actions" class="song-actions" hidden>
+              <button id="song-fav" type="button" class="title-action" aria-pressed="false"></button>
+              <button id="song-lists" type="button" class="title-action" aria-haspopup="dialog"></button>
+            </span>
+          </div>
           <p class="hint">
             Tick the versions that are really this song. ★ marks your preferred one. Untouched cards keep the app's
             guess. <em>Unavailable</em> means the service lists the song but you can't sing it yet. Saved automatically,
@@ -69,7 +75,7 @@
         <div class="actions">
           <span id="save-msg" class="hint" role="status"></span>
         </div>
-        <div id="check-lists" class="summary-lists" hidden></div>
+        <div id="check-pop" class="popover" role="dialog" aria-label="Lists" hidden></div>
       </section>
     </main>
 

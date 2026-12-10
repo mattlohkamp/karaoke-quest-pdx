@@ -25,9 +25,13 @@ const mounted = new WeakMap(); // element → AbortController of its listeners, 
 /**
  * Render the picker into `el` for the song with `key`, and handle its changes.
  * `lists` is { favorites, playlists } as /api/lists returns it; `onChange(lists)` gets the new lists after each change.
+ * `favorite: false` leaves out the ★ Favorite checkbox (when there's a star button next to it already).
  * Returns { focus() } to focus the first control.
  */
-export function mountListPicker(el, { key, title = "", lists, onChange = () => {}, onError = () => {} }) {
+export function mountListPicker(
+  el,
+  { key, title = "", lists, favorite = true, onChange = () => {}, onError = () => {} },
+) {
   mounted.get(el)?.abort();
   const ctl = new AbortController();
   mounted.set(el, ctl);
@@ -37,7 +41,7 @@ export function mountListPicker(el, { key, title = "", lists, onChange = () => {
     const fav = current.favorites.includes(key);
     el.innerHTML = `
       ${title ? `<p class="pop-title">${esc(title)}</p>` : ""}
-      <label class="check fav-check"><input type="checkbox" data-fav ${fav ? "checked" : ""}> ★ Favorite</label>
+      ${favorite ? `<label class="check fav-check"><input type="checkbox" data-fav ${fav ? "checked" : ""}> ★ Favorite</label>` : ""}
       ${current.playlists.length ? "" : `<p class="hint">No lists yet: name one below.</p>`}
       <ul class="pick-lists">${current.playlists
         .map(

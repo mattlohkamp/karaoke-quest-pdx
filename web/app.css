@@ -604,13 +604,11 @@ button.list-tag:hover {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
   font-size: 0.9rem;
 }
-.popover .pop-title,
-.summary-lists .pop-title {
+.popover .pop-title {
   margin: 0 0 0.4rem;
   font-weight: 600;
 }
-.popover ul,
-.summary-lists ul {
+.popover ul {
   list-style: none;
   padding: 0;
   margin: 0 0 0.5rem;
@@ -619,15 +617,13 @@ button.list-tag:hover {
   max-height: 14rem;
   overflow-y: auto;
 }
-.popover label.check,
-.summary-lists label.check {
+.popover label.check {
   display: flex;
   gap: 0.45rem;
   align-items: center;
   cursor: pointer;
 }
-.popover input[type="checkbox"],
-.summary-lists input[type="checkbox"] {
+.popover input[type="checkbox"] {
   accent-color: var(--accent);
 }
 .pop-new {
@@ -663,16 +659,6 @@ body:has(> main#view-list:not([hidden])) > header {
 /* Picker (web/listpicker.js): the favorite checkbox above the lists */
 .fav-check {
   margin-bottom: 0.35rem;
-}
-/* After a check: the same picker, as a panel under the cards */
-.summary-lists {
-  max-width: 22rem;
-  margin: 1rem 0;
-  padding: 0.6rem 0.75rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 0.9rem;
 }
 #search-form label .hint {
   font-weight: normal;
@@ -715,4 +701,41 @@ body:has(> main#view-list:not([hidden])) > header {
 /* Song list: a song no venue has. Its text and badges fade; the star and row buttons stay usable. */
 .results-table tr.no-hits td:not(:first-child):not(.row-actions) {
   opacity: 0.45;
+}
+
+/* Add song: the song's title, with Favorite and Add to list next to it once it's saved */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin: 1.5rem 0 0.4rem;
+}
+.title-row h2 {
+  margin: 0;
+}
+.song-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.song-actions[hidden] {
+  display: none;
+}
+.title-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+}
+.title-action span {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title-action.on {
+  color: var(--accent);
+  border-color: var(--accent);
 }

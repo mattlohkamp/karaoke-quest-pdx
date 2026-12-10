@@ -2,7 +2,8 @@
 // is in → accept/reject (each change saves again, replacing that check) → favorite / lists.
 // Plain browser JS, no build step. Talks to src/server.ts.
 
-import { mountListPicker } from "/listpicker.js";
+import { mountListPicker, post } from "/listpicker.js";
+import { LIST_PLUS, STAR, STAR_FILLED } from "/icons.js";
 
 const MAX_SHOWN = 10;
 const $ = (sel) => document.querySelector(sel);
@@ -103,7 +104,8 @@ function pickSong(s) {
   $("#results-title").textContent = `${s.title} — ${s.artist}`;
   $("#save-msg").textContent = "Checking services…";
   saved = null;
-  show("#check-lists", false);
+  show("#song-actions", false);
+  closeSongPop();
   cards = new Map();
   for (const svc of services) if (!svc.sameAs) cards.set(svc.id, { result: null, accepted: [], touched: false });
   renderCards();
@@ -273,7 +275,6 @@ let saveTimer = null;
 function saveSoon() {
   if (source) return; // still checking: the end of the check saves
   clearTimeout(saveTimer);
-  $("#save-msg").textContent = "Saving…";
   saveTimer = setTimeout(() => {
     saveTimer = null;
     void save();
@@ -286,7 +287,6 @@ async function save() {
     return;
   }
   const forSong = song;
-  $("#save-msg").textContent = "Saving…";
   const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
   const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
   saving = getJson("/api/save", {
@@ -299,8 +299,8 @@ async function save() {
     if (song !== forSong) return; // the user moved on to another song meanwhile
     const first = !saved;
     saved = check;
-    $("#save-msg").textContent = "Saved.";
-    if (first) showListPicker(key, lists);
+    $("#save-msg").textContent = ""; // quiet once saved: only "Checking services…" and errors show here
+    if (first) showSongActions(key, lists);
   } catch (err) {
     if (song === forSong) $("#save-msg").textContent = `Couldn't save: ${err.message}`;
   } finally {
@@ -312,18 +312,70 @@ async function save() {
   }
 }
 
-/** Favorite it or put it in a list right away, without going to the Song list. */
-function showListPicker(key, lists) {
-  show("#check-lists");
-  mountListPicker($("#check-lists"), {
-    key,
-    title: "Favorite, or add to a list",
-    lists,
-    onError: (err) => {
-      $("#save-msg").textContent = `Couldn't change the lists: ${err.message}`;
-    },
-  });
+// ---------- favorite / lists: buttons next to the song's title, once it's saved ----------
+let songKey = null; // the saved song's key
+let songLists = null; // { favorites, playlists }, as the server last returned them
+
+function showSongActions(key, lists) {
+  songKey = key;
+  songLists = lists;
+  renderSongActions();
+  show("#song-actions");
 }
+function renderSongActions() {
+  const fav = songLists.favorites.includes(songKey);
+  const fb = $("#song-fav");
+  fb.innerHTML = `${fav ? STAR_FILLED : STAR} Favorite`;
+  fb.classList.toggle("on", fav);
+  fb.setAttribute("aria-pressed", String(fav));
+  fb.title = fav ? "Unfavorite this song" : "Make this song a favorite";
+  const names = songLists.playlists.filter((p) => p.songs.includes(songKey)).map((p) => p.name);
+  const lb = $("#song-lists");
+  lb.innerHTML = `${LIST_PLUS} <span>${names.length ? esc(names.join(", ")) : "Add to list"}</span>`;
+  lb.title = names.length ? `In: ${names.join(", ")}. Change lists` : "Add this song to a list";
+}
+function songError(err) {
+  $("#save-msg").textContent = `Couldn't change the lists: ${err.message}`;
+}
+
+$("#song-fav").addEventListener("click", async () => {
+  try {
+    songLists = await post("/api/favorite", { key: songKey, on: !songLists.favorites.includes(songKey) });
+    renderSongActions();
+  } catch (err) {
+    songError(err);
+  }
+});
+
+function openSongPop() {
+  const pop = $("#check-pop");
+  const picker = mountListPicker(pop, {
+    key: songKey,
+    title: "Lists",
+    lists: songLists,
+    favorite: false, // the star button does that
+    onChange(l) {
+      songLists = l;
+      renderSongActions();
+    },
+    onError: songError,
+  });
+  pop.hidden = false;
+  const r = $("#song-lists").getBoundingClientRect();
+  pop.style.top = `${r.bottom + window.scrollY + 4}px`;
+  pop.style.left = `${r.left + window.scrollX}px`;
+  picker.focus();
+}
+function closeSongPop() {
+  $("#check-pop").hidden = true;
+}
+$("#song-lists").addEventListener("click", () => ($("#check-pop").hidden ? openSongPop() : closeSongPop()));
+document.addEventListener("click", (e) => {
+  if (!$("#check-pop").hidden && !e.target.closest("#check-pop, #song-lists")) closeSongPop();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#check-pop").hidden) closeSongPop();
+});
 
 // ---------- the search box's ✕ (and Esc) ----------
 const q = () => $("#search-form input[name=q]");
@@ -388,6 +440,7 @@ function safeToReload() {
     saveTimer || // a change not saved yet
     !$("#songs").hidden || // picking a song
     !$("#list-pop").hidden ||
+    !$("#check-pop").hidden ||
     !$("#list-name-form").hidden ||
     // typing something (an empty box just has the cursor in it, as the search box does on load)
     (document.activeElement?.matches?.("input, textarea") && document.activeElement.value !== "");

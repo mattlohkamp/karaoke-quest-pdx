@@ -7,7 +7,7 @@
 // YouTube may run out of quota partway (user's call: acceptable): those songs show YouTube "error".
 // Plain browser JS, no build step.
 
-import { applyResult, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
+import { applyResult, badge, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
 import { post } from "/listpicker.js";
 import { importLines } from "/exchange.js";
 
@@ -284,7 +284,7 @@ function render() {
         const cells = cols
           .map((s) => {
             const st = r.statuses?.[s.id];
-            return `<td>${st && st !== "checking" ? `<span class="badge ${esc(st)}">${esc(st)}</span>` : ""}</td>`;
+            return `<td>${st && st !== "checking" ? badge(st) : ""}</td>`;
           })
           .join("");
         const state = `<span class="batch-state ${esc(r.state)}">${esc(STATE_LABEL[r.state] ?? r.state)}</span>${r.note ? ` <span class="hint">${esc(r.note)}</span>` : ""}`;

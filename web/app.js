@@ -4,7 +4,7 @@
 
 import { mountListPicker, post } from "/listpicker.js";
 import { LIST_PLUS, STAR, STAR_FILLED } from "/icons.js";
-import { MAX_SHOWN, applyResult, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
+import { MAX_SHOWN, applyResult, badge, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
 import { batchRunning, importOpen } from "/batch.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -153,7 +153,7 @@ function renderCards() {
         const c = cards.get(svc.sameAs);
         const st = c ? statusOf(c) : "error";
         return `<article class="card derived">
-        <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
+        <header><h3>${esc(svc.name)}</h3>${badge(st)}</header>
         <p class="hint">Runs ${esc(src?.name ?? svc.sameAs)}'s catalog, so it follows ${esc(src?.name ?? svc.sameAs)}'s card.</p>
       </article>`;
       }
@@ -189,8 +189,8 @@ function renderCards() {
       }
       const last = r?.remembered;
       return `<article class="card">
-      <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
-      ${last ? `<p class="hint remembered">Last saved ${esc(day(last.decidedAt))}: <span class="badge ${esc(last.status)}">${esc(last.status)}</span>${r.hits.some((h) => h.decision) ? " · your choices are filled in" : ""}</p>` : ""}
+      <header><h3>${esc(svc.name)}</h3>${badge(st)}</header>
+      ${last ? `<p class="hint remembered">Last saved ${esc(day(last.decidedAt))}: ${badge(last.status)}${r.hits.some((h) => h.decision) ? " · your choices are filled in" : ""}</p>` : ""}
       ${body}
       <footer>
         ${r?.searchUrl ? link(r.searchUrl, `Search on ${svc.name}`) : ""}

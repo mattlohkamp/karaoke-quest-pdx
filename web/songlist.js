@@ -11,6 +11,7 @@ const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 }
 
 import { LIST_PLUS, REFRESH, STAR, STAR_FILLED, TRASH } from "/icons.js";
 import { exportTable, toCsv, toMarkdown } from "/exchange.js";
+import { badge, statusLabel } from "/check.js";
 
 let services = []; // [{ id, name }] in column order
 let rows = []; // every saved check, each with song_key
@@ -121,11 +122,11 @@ async function load({ quiet = false } = {}) {
 
 const isFav = (key) => lists.favorites.includes(key);
 /**
- * No venue has it (yes, maybe, or listed but unavailable) and YouTube isn't a confirmed yes: the row is faded.
+ * No venue has it (yes or maybe; a KaraFun request has no track, so it doesn't count) and YouTube isn't a
+ * confirmed yes: the row is faded.
  * YouTube's own guess is always at best "maybe" (it finds some video for almost anything), so that doesn't count.
  */
-const noHits = (r) =>
-  !services.some((s) => (s.showOnly ? r[s.id] === "yes" : ["yes", "maybe", "unavailable"].includes(r[s.id])));
+const noHits = (r) => !services.some((s) => (s.showOnly ? r[s.id] === "yes" : ["yes", "maybe"].includes(r[s.id])));
 const listsOf = (key) => lists.playlists.filter((p) => p.songs.includes(key));
 const currentList = () => lists.playlists.find((p) => p.id === prefs.show);
 
@@ -214,7 +215,7 @@ function renderHead() {
       .map((c) =>
         c.status
           ? `<th><select data-status="${esc(c.key)}" aria-label="${esc(c.label)} status">
-          ${["", "yes", "maybe", "unavailable", "no", "error"].map((v) => `<option value="${v}" ${statusFilter[c.key] === v ? "selected" : ""}>${v || "any"}</option>`).join("")}
+          ${["", "yes", "maybe", "unavailable", "no", "error"].map((v) => `<option value="${v}" ${statusFilter[c.key] === v ? "selected" : ""}>${v ? statusLabel(v) : "any"}</option>`).join("")}
         </select></th>`
           : "<th></th>",
       )
@@ -251,8 +252,7 @@ function cell(c, r, i) {
   if (!st) return `<td></td>`;
   const href = safeUrl(r[`${c.key}_url`] ?? "");
   const alts = (r[`${c.key}_alts`] ?? "").split(" ").filter(Boolean).length;
-  const badge = `<span class="badge ${esc(st)}">${esc(st)}</span>`;
-  return `<td class="nowrap">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${badge}</a>` : badge}${alts ? ` <span class="hint" title="${alts} alternate link${alts === 1 ? "" : "s"} in the CSV">+${alts}</span>` : ""}</td>`;
+  return `<td class="nowrap">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${badge(st)}</a>` : badge(st)}${alts ? ` <span class="hint" title="${alts} alternate link${alts === 1 ? "" : "s"} in the CSV">+${alts}</span>` : ""}</td>`;
 }
 
 function renderBody() {

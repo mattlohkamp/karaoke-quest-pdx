@@ -1,6 +1,9 @@
 // Song list export (CSV, Markdown) and list import (text, CSV, Markdown) for the Import dialog.
 // Pure functions, no page access: used by songlist.js and batch.js, and tested directly in Node.
 
+// As check.js shows it (kept standalone for the tests): a KaraFun suggestion is "requested".
+const EXPORT_LABEL = { unavailable: "requested" };
+
 /**
  * Song list rows → a table: Song, Artist, Favorite, Lists, a status per service, Checked (date); `links` adds a link
  * column per service (CSV). `rows` are saved checks (results.csv columns); `services` are [{ id, name }] in order;
@@ -17,7 +20,8 @@ export function exportTable(rows, services, { favorite, listNames, links = false
       favorite(r.song_key) ? "yes" : "",
       listNames(r.song_key).join(", "),
     ];
-    for (const s of services) line.push(r[s.id] ?? "", ...(links ? [r[`${s.id}_url`] ?? ""] : []));
+    for (const s of services)
+      line.push(EXPORT_LABEL[r[s.id]] ?? r[s.id] ?? "", ...(links ? [r[`${s.id}_url`] ?? ""] : []));
     line.push((r.checked_at ?? "").slice(0, 10));
     return line;
   });

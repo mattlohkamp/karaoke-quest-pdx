@@ -24,6 +24,19 @@ export function applyResult(c, r) {
 }
 
 /**
+ * What a status is called on screen. "unavailable" (kept under that name in the CSV) is a KaraFun suggestion: listed
+ * because people asked for it, with no track to sing yet, so it counts as not having the song.
+ */
+export const STATUS_LABEL = { unavailable: "requested" };
+const STATUS_TITLE = { unavailable: "Requested: listed, but there's no track to sing yet" };
+export const statusLabel = (st) => STATUS_LABEL[st] ?? st;
+/** A status badge. */
+export function badge(st) {
+  const s = String(st ?? "").replace(/[^a-z]/g, "");
+  return `<span class="badge ${s}"${STATUS_TITLE[s] ? ` title="${STATUS_TITLE[s]}"` : ""}>${statusLabel(s)}</span>`;
+}
+
+/**
  * Status after sign-off. Ticked hits decide: any singable → yes, only "not yet available" ones → unavailable.
  * With nothing ticked, an untouched card keeps the service's guess (maybe / unavailable); a touched one is no.
  */

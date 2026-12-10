@@ -981,3 +981,34 @@ footer.credits a {
   text-decoration: none;
   cursor: default;
 }
+
+/* Song list: confirming a delete, and its undo */
+.confirm-dialog {
+  max-width: 32rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 1.1rem 1.25rem;
+}
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.confirm-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+.dialog-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+.undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.undo[hidden] {
+  display: none;
+}

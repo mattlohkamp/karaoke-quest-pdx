@@ -189,3 +189,31 @@ test("keepCheck + kept: full check kept; merge replaces one service; forget drop
     store.forget("local", song);
     assert.equal(store.kept("local", songKey(song)), undefined);
   }));
+
+test("restore: puts back what forget dropped, list places included; skips deleted lists; twice is harmless", () =>
+  withStore((store) => {
+    const key = songKey(song);
+    store.record("local", song, { karafun: { status: "yes", accepted: [], rejected: [] } });
+    store.keepCheck("local", song, []);
+    store.setFavorite("local", key, true);
+    const a = store.createPlaylist("local", "A");
+    const b = store.createPlaylist("local", "B");
+    store.setInPlaylist("local", a.id, ["x", key, "y"], true);
+    store.setInPlaylist("local", b.id, key, true);
+    const gone = store.forget("local", song);
+    assert.equal(gone.favorite, true);
+    assert.deepEqual(gone.lists, [
+      { id: a.id, index: 1 },
+      { id: b.id, index: 0 },
+    ]);
+    store.deletePlaylist("local", b.id);
+    store.restore("local", [gone]);
+    store.restore("local", [gone]);
+    assert.ok(store.get("local", song));
+    assert.ok(store.kept("local", key));
+    assert.deepEqual(store.lists("local").favorites, [key]);
+    assert.deepEqual(
+      store.lists("local").playlists.map((p) => p.songs),
+      [["x", key, "y"]],
+    );
+  }));

@@ -30,6 +30,7 @@
 //   POST /api/playlists/delete { id }
 //   POST /api/playlists/songs { id, key | keys, on }  add or remove a song, or several (keys)
 //   POST /api/results/delete { checks: [{ file, checked_at }] }
+//   POST /api/results/restore { rows, songs }  undo a delete: what /api/results/delete returned as undo
 //                                              remove those rows; a song with no checks left is forgotten too
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
 
@@ -44,6 +45,7 @@ import { SERVICES } from "./services/index.ts";
 import {
   buildRow,
   deleteResults,
+  restoreResults,
   fillDerived,
   OUT_DIR,
   readResults,
@@ -55,7 +57,16 @@ import {
 import { usageSummary } from "./core/usage.ts";
 import { firstStart } from "./core/launch.ts";
 import { errorMessage } from "./core/errors.ts";
-import { applyMemory, cleanName, JsonStore, LOCAL_USER, songKey, songSlug, type SignOff } from "./core/store.ts";
+import {
+  applyMemory,
+  cleanName,
+  JsonStore,
+  LOCAL_USER,
+  songKey,
+  songSlug,
+  type Forgotten,
+  type SignOff,
+} from "./core/store.ts";
 import { isDerived, type Checker, type Hit, type Result, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -177,6 +188,22 @@ const LIST_ROUTES = new Set([
   "/api/playlists/delete",
   "/api/playlists/songs",
 ]);
+
+function isStringRecord(v: unknown): v is Record<string, string> {
+  return isRecord(v) && Object.values(v).every((x) => typeof x === "string");
+}
+/** An undo entry as /api/results/delete sent it (the page only keeps it and sends it back). */
+function isForgotten(v: unknown): v is Forgotten {
+  return (
+    isRecord(v) &&
+    typeof v.key === "string" &&
+    typeof v.favorite === "boolean" &&
+    (v.memory === undefined || isRecord(v.memory)) &&
+    (v.check === undefined || isRecord(v.check)) &&
+    Array.isArray(v.lists) &&
+    v.lists.every((l: unknown) => isRecord(l) && typeof l.id === "string" && typeof l.index === "number")
+  );
+}
 
 function parseHits(v: unknown): Hit[] {
   return Array.isArray(v) ? v.map(parseHit).filter((h): h is Hit => !!h) : [];
@@ -408,11 +435,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const removed = deleteResults(refs);
     // A song with no saved checks left: forget its sign-offs too, so it doesn't show as checked before.
     const left = new Set(readResults().map((r) => songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" })));
+    const songs = new Map<string, Forgotten>();
     for (const r of removed) {
       const song = { title: r.song_title ?? "", artist: r.song_artist ?? "" };
-      if (!left.has(songKey(song))) store.forget(USER, song);
+      const key = songKey(song);
+      if (!left.has(key) && !songs.has(key)) songs.set(key, store.forget(USER, song));
     }
-    return json(res, 200, { removed: removed.length });
+    // Everything needed to put it back: the page keeps it for this browser session (Undo).
+    return json(res, 200, { removed: removed.length, undo: { rows: removed, songs: [...songs.values()] } });
+  }
+  if (req.method === "POST" && path === "/api/results/restore") {
+    const body: unknown = JSON.parse(await readBody(req));
+    if (!isRecord(body)) return json(res, 400, { error: "bad request" });
+    const rows = Array.isArray(body.rows) ? body.rows.filter(isStringRecord) : [];
+    const songs = Array.isArray(body.songs) ? body.songs.filter(isForgotten) : [];
+    const restored = restoreResults(rows);
+    store.restore(USER, songs);
+    return json(res, 200, { restored });
   }
   if (req.method === "GET" && path === "/api/usage") return json(res, 200, usageSummary());
 

@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRow, deleteResults, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
+import {
+  buildRow,
+  deleteResults,
+  fillDerived,
+  readResults,
+  restoreResults,
+  writeCsv,
+  type Final,
+} from "../src/core/report.ts";
 import { parseCsv } from "../src/core/csv.ts";
 import { firstStart } from "../src/core/launch.ts";
 import { makeThrottle } from "../src/core/http.ts";
@@ -188,4 +196,27 @@ test("makeThrottle: calls start at least the gap apart, in order", async () => {
   );
   assert.ok(starts[0] < 20, `first call shouldn't wait (${starts[0]} ms)`);
   assert.ok(starts[1] >= 35 && starts[2] >= 75, `spaced out: ${starts.join(", ")} ms`);
+});
+
+test("restoreResults: deleted rows go back into their file; twice adds nothing; a bad file name isn't used", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  try {
+    const row = (t: string, title: string) => ({ checked_at: t, song_title: title, note: "a, b" });
+    writeCsv(row("2026-12-09T01:00:00.000Z", "Jolene"), dir);
+    writeCsv(row("2026-12-09T02:00:00.000Z", "Valerie"), dir);
+    const removed = deleteResults([{ file: "results.csv", checked_at: "2026-12-09T01:00:00.000Z" }], dir);
+    assert.equal(restoreResults(removed, dir), 1);
+    assert.equal(restoreResults(removed, dir), 0);
+    assert.deepEqual(
+      readResults(dir).map((r) => [r.file, r.song_title, r.note]),
+      [
+        ["results.csv", "Valerie", "a, b"],
+        ["results.csv", "Jolene", "a, b"],
+      ],
+    );
+    assert.equal(restoreResults([{ ...row("2026-12-09T05:00:00.000Z", "Hello"), file: "../evil.csv" }], dir), 1);
+    assert.deepEqual(readResults(dir).at(-1)?.file, "results.csv");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

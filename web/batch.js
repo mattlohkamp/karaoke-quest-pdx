@@ -336,12 +336,12 @@ async function listFor(name) {
   return after.playlists.find((p) => !before.has(p.id))?.id ?? null;
 }
 
-async function run(picked, listName) {
+async function run(picked, listName, title) {
   running = true;
   stopped = false;
   window.dispatchEvent(new Event("kq:batch")); // app.js clears the one-song view
   $("#batch").hidden = false;
-  $("#batch-title").textContent = listName ? `Importing “${listName}”` : "Importing";
+  $("#batch-title").textContent = title ?? (listName ? `Importing “${listName}”` : "Importing");
   $("#batch-stop").hidden = false;
   $("#batch-close").hidden = true;
   try {
@@ -409,6 +409,13 @@ function closeImport() {
   window.dispatchEvent(new Event("kq:batch-done")); // app.js unlocks the search
 }
 $("#batch-close").addEventListener("click", closeImport);
+
+// "Check again" on songs selected in the Song list (songlist.js): the same run, every song looked up again.
+window.addEventListener("kq:recheck-many", (e) => {
+  if (running || importOpen()) return;
+  const picked = e.detail.map((x) => ({ ...x, check: true }));
+  void run(picked, null, `Checking ${picked.length} song${picked.length === 1 ? "" : "s"} again`);
+});
 $("#batch-table").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-alone]");
   if (!b) return;

@@ -350,6 +350,106 @@ async function setInList(id, on) {
     $("#bulk-msg").textContent = `Couldn't change the list: ${err.message}`;
   }
 }
+// ---------- deleting songs, and undoing it (for the rest of this browser session) ----------
+const UNDO_KEY = "kq-undo";
+let undoMem = null; // when the undo is too big for sessionStorage: kept until the page reloads
+function undoStack() {
+  if (undoMem) return undoMem;
+  try {
+    return JSON.parse(sessionStorage.getItem(UNDO_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function setUndoStack(stack) {
+  try {
+    sessionStorage.setItem(UNDO_KEY, JSON.stringify(stack));
+    undoMem = null;
+  } catch {
+    undoMem = stack;
+  }
+  renderUndo();
+}
+function renderUndo() {
+  const last = undoStack().at(-1);
+  $("#undo").hidden = !last;
+  if (last) {
+    $("#undo-what").textContent = `Deleted ${last.label}.`;
+    $("#undo-btn").title = `Put back ${last.label}${undoStack().length > 1 ? ` (then the delete before it)` : ""}`;
+  }
+}
+const songsLabel = (keys) => {
+  const first = rows.find((x) => x.song_key === keys[0]);
+  return keys.length === 1 && first ? `“${first.song_title}”` : `${keys.length} songs`;
+};
+
+/** Delete every saved check of these songs; keeps the undo. True when done. */
+async function deleteSongs(keys) {
+  const label = songsLabel(keys);
+  const targets = rows.filter((x) => keys.includes(x.song_key));
+  try {
+    const res = await post("/api/results/delete", {
+      checks: targets.map((x) => ({ file: x.file, checked_at: x.checked_at })),
+    });
+    if (res.undo) setUndoStack([...undoStack(), { label, undo: res.undo }]);
+    for (const k of keys) selected.delete(k);
+    await load();
+    return true;
+  } catch (err) {
+    say(`Delete failed: ${err.message}`);
+    return false;
+  }
+}
+$("#undo-btn").addEventListener("click", async () => {
+  const stack = undoStack();
+  const last = stack.at(-1);
+  if (!last) return;
+  $("#undo-btn").disabled = true;
+  try {
+    await post("/api/results/restore", last.undo);
+    setUndoStack(stack.slice(0, -1));
+    await load(); // the songs are back in the table
+  } catch (err) {
+    say(`Undo failed: ${err.message}`);
+  } finally {
+    $("#undo-btn").disabled = false;
+  }
+});
+renderUndo();
+
+$("#bulk-delete").addEventListener("click", () => {
+  const keys = [...selected];
+  const d = $("#delete-dialog");
+  $("#delete-title").textContent = `Delete ${songsLabel(keys)}?`;
+  const names = keys.map((k) => rows.find((x) => x.song_key === k)?.song_title).filter(Boolean);
+  $("#delete-what").textContent =
+    keys.length > 1 ? names.slice(0, 8).join(", ") + (names.length > 8 ? `, and ${names.length - 8} more` : "") : "";
+  d.querySelector("button[value=delete]").textContent = keys.length === 1 ? "Delete it" : `Delete ${keys.length} songs`;
+  d.returnValue = "";
+  d.showModal();
+});
+$("#delete-dialog").addEventListener("close", () => {
+  if ($("#delete-dialog").returnValue === "delete") void deleteSongs([...selected]);
+});
+
+// ---------- checking the selected songs again: the import's run, on the Look up song tab (batch.js) ----------
+$("#bulk-recheck").addEventListener("click", () => {
+  if (!$("#batch").hidden) {
+    $("#bulk-msg").textContent = "Finish the import on Look up song first (Done).";
+    return;
+  }
+  const songs = [...selected].map((k) => {
+    const r = rows.find((x) => x.song_key === k);
+    return {
+      line: [r.input_title || r.song_title, r.input_artist].filter(Boolean).join(" "),
+      song: { title: r.song_title, artist: r.song_artist, mbid: r.mbid || undefined, key: r.song_key, slug: r.slug },
+    };
+  });
+  selected.clear();
+  go("/look-up-song");
+  window.dispatchEvent(new CustomEvent("kq:recheck-many", { detail: songs }));
+});
+
 $("#bulk-remove").addEventListener("click", () => {
   const p = currentList();
   if (p) void setInList(p.id, false);
@@ -545,18 +645,8 @@ $("#list-table").addEventListener("click", async (e) => {
     // First click arms the button; a second click within a few seconds deletes.
     if (armed?.button !== b) return arm(b, `${TRASH} Delete?`);
     disarm();
-    // A row stands for the song: delete every saved check of it.
-    const targets = rows.filter((x) => x.song_key === r.song_key);
     b.disabled = true;
-    try {
-      await post("/api/results/delete", {
-        checks: targets.map((x) => ({ file: x.file, checked_at: x.checked_at })),
-      });
-      await load();
-    } catch (err) {
-      b.disabled = false;
-      say(`Delete failed: ${err.message}`);
-    }
+    if (!(await deleteSongs([r.song_key]))) b.disabled = false;
   }
 });
 

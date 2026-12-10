@@ -92,6 +92,31 @@ export function readResults(outDir = OUT_DIR): Record<string, string>[] {
   );
 }
 
+/**
+ * Put back rows deleteResults removed (undo): into the file they came from when it still has their columns, else
+ * wherever writeCsv puts a new row. A row whose check is there again is skipped (undoing twice).
+ */
+export function restoreResults(rows: Record<string, string>[], outDir = OUT_DIR): number {
+  const have = new Set(readResults(outDir).map((r) => `${r.file}|${r.checked_at}`));
+  let n = 0;
+  for (const { file = "", ...row } of rows) {
+    if (have.has(`${file}|${row.checked_at}`)) continue;
+    const path = join(outDir, file);
+    const header = Object.keys(row).join(",");
+    // Only a results file of ours, by its plain name: never build a path from anything else.
+    if (
+      /^results[\w.-]*\.csv$/.test(file) &&
+      existsSync(path) &&
+      readFileSync(path, "utf8").split(/\r?\n/, 1)[0] === header
+    ) {
+      appendFileSync(path, Object.values(row).map(csvCell).join(",") + "\n");
+    } else writeCsv(row, outDir);
+    have.add(`${file}|${row.checked_at}`);
+    n++;
+  }
+  return n;
+}
+
 /** A saved check: the file it's in and its checked_at time (unique within a file). */
 export type CheckRef = { file: string; checked_at: string };
 

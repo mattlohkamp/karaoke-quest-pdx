@@ -38,11 +38,23 @@ export type Playlist = { id: string; name: string; songs: string[] };
 /** The user's favorite songs and playlists (songKeys). */
 export type Lists = { favorites: string[]; playlists: Playlist[] };
 
+/** Everything forget() dropped for one song, so it can be put back (undo a delete). */
+export type Forgotten = {
+  key: string;
+  memory?: SongMemory;
+  check?: KeptCheck;
+  favorite: boolean;
+  /** The playlists it was in, and where. */
+  lists: { id: string; index: number }[];
+};
+
 export interface Store {
   get(user: string, song: Song): SongMemory | undefined;
   record(user: string, song: Song, signOffs: Record<string, SignOff>): void;
-  /** Drop everything remembered about the song, including favorite and playlist entries. */
-  forget(user: string, song: Pick<Song, "title" | "artist">): void;
+  /** Drop everything remembered about the song, including favorite and playlist entries; returns what was dropped. */
+  forget(user: string, song: Pick<Song, "title" | "artist">): Forgotten;
+  /** Put back what forget() dropped. Lists deleted since are skipped; anything there again is left alone. */
+  restore(user: string, songs: Forgotten[]): void;
   lists(user: string): Lists;
   setFavorite(user: string, key: string, on: boolean): void;
   createPlaylist(user: string, name: string): Playlist;
@@ -141,16 +153,41 @@ export class JsonStore implements Store {
     this.save(data);
   }
 
-  forget(user: string, song: Pick<Song, "title" | "artist">): void {
+  forget(user: string, song: Pick<Song, "title" | "artist">): Forgotten {
+    const key = songKey(song);
     const data = this.load();
     const u = data.users[user];
-    if (!u) return;
-    const key = songKey(song);
+    if (!u) return { key, favorite: false, lists: [] };
+    const gone: Forgotten = {
+      key,
+      memory: u.songs[key],
+      check: u.checks?.[key],
+      favorite: !!u.favorites?.includes(key),
+      lists: (u.playlists ?? []).flatMap((p) =>
+        p.songs.includes(key) ? [{ id: p.id, index: p.songs.indexOf(key) }] : [],
+      ),
+    };
     delete u.songs[key];
     if (u.checks) delete u.checks[key];
     u.favorites = u.favorites?.filter((k) => k !== key);
     for (const p of u.playlists ?? []) p.songs = p.songs.filter((k) => k !== key);
     this.save(data);
+    return gone;
+  }
+
+  restore(user: string, songs: Forgotten[]): void {
+    this.update(user, (u) => {
+      for (const f of songs) {
+        if (f.memory && !u.songs[f.key]) u.songs[f.key] = f.memory;
+        if (f.check && !u.checks?.[f.key]) (u.checks ??= {})[f.key] = f.check;
+        if (f.favorite && !u.favorites?.includes(f.key)) u.favorites = [...(u.favorites ?? []), f.key];
+        // Lowest place first, so each song lands where it was among the others put back.
+        for (const at of f.lists.toSorted((a, b) => a.index - b.index)) {
+          const p = u.playlists?.find((x) => x.id === at.id);
+          if (p && !p.songs.includes(f.key)) p.songs.splice(Math.min(at.index, p.songs.length), 0, f.key);
+        }
+      }
+    });
   }
 
   keepCheck(user: string, song: Song, results: Result[], merge = false): void {

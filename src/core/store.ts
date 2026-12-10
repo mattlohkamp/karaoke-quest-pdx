@@ -29,6 +29,8 @@ export type SignOff = { status: Status; accepted: Hit[]; rejected: Hit[]; showOn
 export interface Store {
   get(user: string, song: Song): SongMemory | undefined;
   record(user: string, song: Song, signOffs: Record<string, SignOff>): void;
+  /** Drop everything remembered about the song. */
+  forget(user: string, song: Pick<Song, "title" | "artist">): void;
 }
 
 export const LOCAL_USER = "local";
@@ -88,6 +90,14 @@ export class JsonStore implements Store {
       mem.services[id] = { status: s.status, decidedAt: now, hits, order };
     }
     songs[songKey(song)] = mem;
+    this.save(data);
+  }
+
+  forget(user: string, song: Pick<Song, "title" | "artist">): void {
+    const data = this.load();
+    const songs = data.users[user]?.songs;
+    if (!songs || !(songKey(song) in songs)) return;
+    delete songs[songKey(song)];
     this.save(data);
   }
 }

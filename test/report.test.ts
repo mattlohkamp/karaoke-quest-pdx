@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRow, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
+import { buildRow, deleteResults, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
 import { parseCsv } from "../src/core/csv.ts";
 import { quotaDay, readUsage, recordRequest, usageSummary } from "../src/core/usage.ts";
 import type { Hit, Service } from "../src/core/types.ts";
@@ -99,6 +99,32 @@ test("readResults: reads every results*.csv, round-trips writeCsv", () => {
     assert.equal(rows.length, 2);
     assert.deepEqual({ a: rows[0].a, b: rows[0].b }, { a: "1", b: "x, y" });
     assert.equal(rows[1].c, "new column");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("deleteResults: removes only the named checks, keeps the header, ignores files that aren't ours", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  try {
+    const row = (t: string, title: string) => ({ checked_at: t, song_title: title, note: "a, b" });
+    const file = writeCsv(row("2026-12-09T01:00:00.000Z", "Jolene"), dir);
+    writeCsv(row("2026-12-09T02:00:00.000Z", "Valerie"), dir);
+    writeCsv(row("2026-12-09T03:00:00.000Z", "Jolene"), dir);
+    const removed = deleteResults(
+      [
+        { file: "results.csv", checked_at: "2026-12-09T01:00:00.000Z" },
+        { file: "results.csv", checked_at: "2026-12-09T03:00:00.000Z" },
+        { file: "../results.csv", checked_at: "2026-12-09T02:00:00.000Z" },
+      ],
+      dir,
+    );
+    assert.deepEqual(
+      removed.map((r) => r.song_title),
+      ["Jolene", "Jolene"],
+    );
+    assert.equal(readFileSync(file, "utf8"), 'checked_at,song_title,note\n2026-12-09T02:00:00.000Z,Valerie,"a, b"\n');
+    assert.deepEqual(deleteResults([{ file: "results.csv", checked_at: "nope" }], dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -97,3 +97,14 @@ test("applyMemory: marks decisions and moves earlier accepted hits first, prefer
   assert.equal(out.remembered?.status, "yes");
   assert.equal(applyMemory(r, undefined), r);
 });
+
+test("forget: drops one song, keeps the others", () =>
+  withStore((store) => {
+    const other = { title: "Valerie", artist: "Amy Winehouse" };
+    store.record("local", song, { karafun: { status: "yes", accepted: [], rejected: [] } });
+    store.record("local", other, { karafun: { status: "yes", accepted: [], rejected: [] } });
+    store.forget("local", { title: "JOLENE", artist: "Parton, Dolly" });
+    assert.equal(store.get("local", song), undefined);
+    assert.ok(store.get("local", other));
+    store.forget("local", song); // already gone: no error
+  }));

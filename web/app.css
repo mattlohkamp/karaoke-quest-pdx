@@ -476,3 +476,30 @@ nav a.current {
   color: var(--maybe);
   font-weight: 600;
 }
+
+/* Results: delete button, armed after the first click */
+.results-table button.delete {
+  border: none;
+  background: none;
+  color: var(--muted);
+  padding: 0.1rem 0.4rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.results-table button.delete:hover,
+.results-table button.delete:focus-visible {
+  color: var(--error);
+}
+.results-table button.delete.armed {
+  border: 1px solid var(--error);
+  border-radius: 999px;
+  color: var(--error);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

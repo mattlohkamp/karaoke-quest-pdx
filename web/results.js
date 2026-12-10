@@ -1,5 +1,6 @@
 // Results view: every saved row from out/results*.csv as a table. Click a header to sort; filter by text
-// and per-service status; optionally only the latest check per song. Plain browser JS, no build step.
+// and per-service status; optionally only the latest check per song. Delete a check (or, in the latest-per-song
+// view, every check of that song) with a two-click button. Plain browser JS, no build step.
 
 const $ = (sel) => document.querySelector(sel);
 const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 };
@@ -8,6 +9,8 @@ let services = []; // [{ id, name }] in column order
 let rows = [];
 let sort = { key: "checked_at", dir: -1 }; // newest first
 const statusFilter = {}; // service id → status ("" = any)
+let shown = []; // rows as last rendered, for the delete buttons
+let armed = null; // { button, timer }: a delete button clicked once, waiting for the second click
 
 function esc(s) {
   return String(s ?? "").replace(
@@ -108,6 +111,7 @@ function columns() {
     { key: "song_artist", label: "Artist" },
     ...services.map((s) => ({ key: s.id, label: s.name, status: true })),
     { key: "checked_at", label: "Checked" },
+    { key: "_delete", label: "Delete", action: true },
   ];
 }
 
@@ -116,7 +120,7 @@ function renderHead() {
   const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#results-table thead").innerHTML = `
-    <tr>${cols.map((c) => `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`).join("")}</tr>
+    <tr>${cols.map((c) => (c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
     <tr class="filters">${cols
       .map((c) =>
         c.status
@@ -130,13 +134,21 @@ function renderHead() {
 
 function renderBody() {
   const list = visibleRows();
+  shown = list;
+  disarm();
+  const latest = $("#latest").checked;
   const cols = columns();
   $("#results-table tbody").innerHTML = list.length
     ? list
         .map(
-          (r) =>
+          (r, i) =>
             `<tr>${cols
               .map((c) => {
+                if (c.action) {
+                  const n = latest ? rows.filter((x) => songKey(x) === songKey(r)).length : 1;
+                  const what = n > 1 ? `all ${n} checks of “${r.song_title}”` : `this check of “${r.song_title}”`;
+                  return `<td><button type="button" class="delete" data-i="${i}" title="Delete ${esc(what)}" aria-label="Delete ${esc(what)}">✕</button></td>`;
+                }
                 if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
                 if (!c.status) return `<td>${esc(r[c.key])}</td>`;
                 const st = r[c.key] ?? "";
@@ -164,6 +176,45 @@ $("#results-table").addEventListener("click", (e) => {
   renderHead();
   renderBody();
 });
+// ---------- delete ----------
+function disarm() {
+  if (!armed) return;
+  clearTimeout(armed.timer);
+  armed.button.classList.remove("armed");
+  armed.button.textContent = "✕";
+  armed = null;
+}
+
+$("#results-table").addEventListener("click", async (e) => {
+  const b = e.target.closest("button.delete");
+  if (!b) return;
+  // First click arms the button; a second click within a few seconds deletes.
+  if (armed?.button !== b) {
+    disarm();
+    b.classList.add("armed");
+    b.textContent = "Delete?";
+    armed = { button: b, timer: setTimeout(disarm, 4000) };
+    return;
+  }
+  disarm();
+  const r = shown[Number(b.dataset.i)];
+  // In the latest-per-song view a row stands for the song, so delete every check of it.
+  const targets = $("#latest").checked ? rows.filter((x) => songKey(x) === songKey(r)) : [r];
+  b.disabled = true;
+  try {
+    const res = await fetch("/api/results/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ checks: targets.map((x) => ({ file: x.file, checked_at: x.checked_at })) }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    await load();
+  } catch (err) {
+    b.disabled = false;
+    $("#count").textContent = `Delete failed: ${err.message}`;
+  }
+});
+
 $("#results-table").addEventListener("change", (e) => {
   const s = e.target.closest("select[data-status]");
   if (!s) return;

@@ -1,9 +1,9 @@
 // What gets saved after the user signs off: one CSV row per song. Shared by the CLI and the GUI server.
 
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCsvObjects } from "./csv.ts";
+import { parseCsv, parseCsvObjects } from "./csv.ts";
 import { errorMessage } from "./errors.ts";
 import { isDerived, type Checker, type Hit, type Result, type Service, type Song, type Status } from "./types.ts";
 
@@ -89,4 +89,33 @@ export function readResults(outDir = OUT_DIR): Record<string, string>[] {
       .toSorted((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
       .flatMap((f) => parseCsvObjects(readFileSync(join(outDir, f), "utf8")).map((r) => ({ ...r, file: f })))
   );
+}
+
+/** A saved check: the file it's in and its checked_at time (unique within a file). */
+export type CheckRef = { file: string; checked_at: string };
+
+/**
+ * Remove saved checks from their CSV files, rewriting each file without those rows (header kept).
+ * Only files readResults would read are touched. Returns the rows removed.
+ */
+export function deleteResults(refs: CheckRef[], outDir = OUT_DIR): Record<string, string>[] {
+  if (!existsSync(outDir)) return [];
+  const files = new Set(readdirSync(outDir).filter((f) => /^results.*\.csv$/.test(f)));
+  const removed: Record<string, string>[] = [];
+  for (const file of new Set(refs.map((r) => r.file))) {
+    if (!files.has(file)) continue; // not one of ours: never build a path from it
+    const times = new Set(refs.filter((r) => r.file === file).map((r) => r.checked_at));
+    const path = join(outDir, file);
+    const [header, ...rows] = parseCsv(readFileSync(path, "utf8"));
+    if (!header) continue;
+    const at = header.indexOf("checked_at");
+    const keep = rows.filter((r) => {
+      if (!times.has(r[at] ?? "")) return true;
+      removed.push({ ...Object.fromEntries(header.map((h, i) => [h, r[i] ?? ""])), file });
+      return false;
+    });
+    if (keep.length === rows.length) continue;
+    writeFileSync(path, [header, ...keep].map((r) => r.map(csvCell).join(",") + "\n").join(""));
+  }
+  return removed;
 }

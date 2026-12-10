@@ -9,6 +9,8 @@
 //   POST /api/save  { input, song, finals, signOffs }
 //                                              append the CSV row and remember the sign-off; returns { file, row }
 //   GET  /api/results                          every saved row (all out/results*.csv files)
+//   POST /api/results/delete { checks: [{ file, checked_at }] }
+//                                              remove those rows; a song with no checks left is forgotten too
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -18,10 +20,19 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
-import { buildRow, fillDerived, readResults, runCheck, writeCsv, type Final } from "./core/report.ts";
+import {
+  buildRow,
+  deleteResults,
+  fillDerived,
+  readResults,
+  runCheck,
+  writeCsv,
+  type CheckRef,
+  type Final,
+} from "./core/report.ts";
 import { usageSummary } from "./core/usage.ts";
 import { errorMessage } from "./core/errors.ts";
-import { applyMemory, JsonStore, LOCAL_USER, type SignOff } from "./core/store.ts";
+import { applyMemory, JsonStore, LOCAL_USER, songKey, type SignOff } from "./core/store.ts";
 import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -183,6 +194,24 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "GET" && path === "/api/results") return json(res, 200, readResults());
+
+  if (req.method === "POST" && path === "/api/results/delete") {
+    const body: unknown = JSON.parse(await readBody(req));
+    const checks = isRecord(body) && Array.isArray(body.checks) ? body.checks : [];
+    const refs: CheckRef[] = checks.flatMap((c: unknown) =>
+      isRecord(c) && typeof c.file === "string" && typeof c.checked_at === "string"
+        ? [{ file: c.file, checked_at: c.checked_at }]
+        : [],
+    );
+    const removed = deleteResults(refs);
+    // A song with no saved checks left: forget its sign-offs too, so it doesn't show as checked before.
+    const left = new Set(readResults().map((r) => songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" })));
+    for (const r of removed) {
+      const song = { title: r.song_title ?? "", artist: r.song_artist ?? "" };
+      if (!left.has(songKey(song))) store.forget(USER, song);
+    }
+    return json(res, 200, { removed: removed.length });
+  }
   if (req.method === "GET" && path === "/api/usage") return json(res, 200, usageSummary());
 
   json(res, 404, { error: "not found" });

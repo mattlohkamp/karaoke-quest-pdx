@@ -27,7 +27,7 @@ Open questions for the user:
 Next, in order:
 
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. Results: delete entries (user, 2026-12-09).
+2. User tries deleting from the Results tab.
 3. Favorites and named playlists: star songs, add songs to playlists by name (user, 2026-12-09). Personal choices, so they belong in the store (PLAN: hosted service).
 4. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
@@ -64,7 +64,7 @@ Next, in order:
 - [x] GUI: streamed results with accept/reject, final summary
 - [x] GUI: results table from the saved CSVs, sort and filter
 - [~] Store confirmations (built: JSON store, GUI fills in earlier choices; not yet tried in a browser)
-- [ ] Results: delete entries
+- [~] Results: delete entries (built: ✕ per row, click twice; in the latest-per-song view it deletes every check of that song; a song with no checks left is forgotten in the store too. Not yet seen in a browser)
 - [ ] Favorite songs
 - [ ] Named playlists
 - [x] Tests with fixtures (handwritten, small; no live calls)

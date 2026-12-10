@@ -888,6 +888,7 @@ footer.credits {
   color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.5;
+  text-align: center;
 }
 footer.credits p {
   margin: 0.25rem 0;

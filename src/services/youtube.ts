@@ -12,11 +12,16 @@ type Item = { id: { videoId: string }; snippet: { title: string; channelTitle: s
 export function decodeEntities(s: string): string {
   return s
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 export function toHits(song: Song, items: Item[]): Hit[] {
-  const t = coreTitle(song.title), a = coreArtist(song.artist);
+  const t = coreTitle(song.title),
+    a = coreArtist(song.artist);
   return items.map((it) => {
     const title = decodeEntities(it.snippet.title);
     const n = ` ${norm(title)} `;
@@ -45,7 +50,9 @@ export const youtube: Checker = {
     if (!key) return { serviceId: this.id, status: "error", hits: [], searchUrl, note: "YOUTUBE_API_KEY not set" };
     const params = new URLSearchParams({ part: "snippet", type: "video", maxResults: "15", q, key });
     const data = await getJson<{ items: Item[] }>(`https://www.googleapis.com/youtube/v3/search?${params}`, "YouTube");
-    const hits = toHits(song, data.items ?? []).filter((h) => h.match !== "no").toSorted((x, y) => y.score - x.score);
+    const hits = toHits(song, data.items ?? [])
+      .filter((h) => h.match !== "no")
+      .toSorted((x, y) => y.score - x.score);
     return { serviceId: this.id, status: hits.length ? "maybe" : "no", hits, searchUrl };
   },
 };

@@ -34,7 +34,10 @@ export function groupRecordings(recordings: Recording[]): Song[] {
       continue;
     }
     g.recordings = (g.recordings ?? 0) + 1;
-    if (date < (g.firstDate ?? "9999")) { g.firstDate = date; g.mbid = r.id; }
+    if (date < (g.firstDate ?? "9999")) {
+      g.firstDate = date;
+      g.mbid = r.id;
+    }
     // Prefer a plain title over one with "(…)" decorations.
     if (!r.disambiguation && /[([]/.test(g.title) && !/[([]/.test(r.title)) g.title = r.title;
   }
@@ -45,6 +48,9 @@ export function groupRecordings(recordings: Recording[]): Song[] {
 
 export async function resolveSong(title: string, artist = "", max = 8): Promise<Song[]> {
   const params = new URLSearchParams({ query: buildQuery(title, artist), fmt: "json", limit: "100" });
-  const data = await getJson<{ recordings: Recording[] }>(`https://musicbrainz.org/ws/2/recording?${params}`, "MusicBrainz");
+  const data = await getJson<{ recordings: Recording[] }>(
+    `https://musicbrainz.org/ws/2/recording?${params}`,
+    "MusicBrainz",
+  );
   return groupRecordings(data.recordings ?? []).slice(0, max);
 }

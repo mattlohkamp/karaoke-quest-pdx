@@ -22,7 +22,11 @@ test("Baby Ketten: rates private-room rows, drops duplicates, builds per-song li
 });
 
 test("vbsongs: per-song links on each venue's own host", () => {
-  const [h] = vb.toHits(song, [{ id: 2012, title: "Dancing In The Dark", artist: "Springsteen, Bruce", streaming: true }], "https://pbs-karaoke.com");
+  const [h] = vb.toHits(
+    song,
+    [{ id: 2012, title: "Dancing In The Dark", artist: "Springsteen, Bruce", streaming: true }],
+    "https://pbs-karaoke.com",
+  );
   assert.equal(h.url, "https://pbs-karaoke.com/song/2012");
   assert.equal(h.match, "yes");
   assert.equal(h.detail, "streaming");
@@ -46,10 +50,21 @@ test("KaraFun: parses song rows from search HTML", () => {
     <div class="artist"><a href="https://www.karafun.com/karaoke/joji/">Joji</a></div>`;
   const rows = kf.parseSearch(html);
   assert.deepEqual(rows, [
-    { title: "Dancing in the Dark", artist: "Bruce Springsteen", url: "https://www.karafun.com/karaoke/bruce-springsteen/dancing-in-the-dark/" },
-    { title: "Dancing in the Dark", artist: "Rihanna (Home)", url: "https://www.karafun.com/karaoke/rihanna/dancing-in-the-dark/" },
+    {
+      title: "Dancing in the Dark",
+      artist: "Bruce Springsteen",
+      url: "https://www.karafun.com/karaoke/bruce-springsteen/dancing-in-the-dark/",
+    },
+    {
+      title: "Dancing in the Dark",
+      artist: "Rihanna (Home)",
+      url: "https://www.karafun.com/karaoke/rihanna/dancing-in-the-dark/",
+    },
   ]);
-  assert.deepEqual(kf.toHits(song, rows).map((h) => h.match), ["yes", "no"]);
+  assert.deepEqual(
+    kf.toHits(song, rows).map((h) => h.match),
+    ["yes", "no"],
+  );
 });
 
 test("YouTube: decodes titles; karaoke videos of the song are maybe, never yes", () => {
@@ -59,7 +74,10 @@ test("YouTube: decodes titles; karaoke videos of the song are maybe, never yes",
     item("b2", "Bruce Springsteen - Dancing In The Dark (Official Video)"),
     item("c3", "Don&#39;t Stop Believin&#39; karaoke"),
   ]);
-  assert.deepEqual(hits.map((h) => h.match), ["maybe", "no", "no"]);
+  assert.deepEqual(
+    hits.map((h) => h.match),
+    ["maybe", "no", "no"],
+  );
   assert.equal(hits[0].url, "https://www.youtube.com/watch?v=a1");
   assert.equal(hits[2].title, "Don't Stop Believin' karaoke");
 });
@@ -77,8 +95,12 @@ test("YouTube: no API key → error, not a crash", async () => {
 });
 
 test("MusicBrainz: groups recordings into songs by title + primary artist", () => {
-  const rec = (id: string, title: string, artist: string, date?: string) =>
-    ({ id, title, "first-release-date": date, "artist-credit": [{ name: artist }] });
+  const rec = (id: string, title: string, artist: string, date?: string) => ({
+    id,
+    title,
+    "first-release-date": date,
+    "artist-credit": [{ name: artist }],
+  });
   const songs = groupRecordings([
     rec("live", "Dancing in the Dark", "Bruce Springsteen", "1985"),
     rec("orig", "Dancing in the Dark", "Bruce Springsteen", "1984"),
@@ -114,7 +136,13 @@ test("KaraFun: 'Not yet available' suggestion rows become unavailable hits with 
 });
 
 test("status: singable beats unavailable; unavailable beats no", () => {
-  const h = (match: "yes" | "maybe" | "no", unavailable = false) => ({ title: "t", artist: "a", match, score: 1, unavailable });
+  const h = (match: "yes" | "maybe" | "no", unavailable = false) => ({
+    title: "t",
+    artist: "a",
+    match,
+    score: 1,
+    unavailable,
+  });
   assert.equal(statusFromHits([h("yes", true)]), "unavailable");
   assert.equal(statusFromHits([h("yes", true), h("maybe")]), "maybe");
   assert.equal(statusFromHits([h("yes", true), h("yes")]), "yes");
@@ -122,5 +150,8 @@ test("status: singable beats unavailable; unavailable beats no", () => {
   assert.equal(statusFromAccepted([h("yes", true)]), "unavailable");
   assert.equal(statusFromAccepted([h("yes", true), h("maybe")]), "yes");
   assert.equal(statusFromAccepted([]), "no");
-  assert.deepEqual(keepLikely([h("yes", true), h("maybe")]).map((x) => x.unavailable), [false, true]);
+  assert.deepEqual(
+    keepLikely([h("yes", true), h("maybe")]).map((x) => x.unavailable),
+    [false, true],
+  );
 });

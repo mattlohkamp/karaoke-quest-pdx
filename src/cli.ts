@@ -50,10 +50,15 @@ async function pickSong(): Promise<{ song: Song; inputTitle: string; inputArtist
     }
     console.log("\nMusicBrainz matches:");
     songs.forEach((s, i) =>
-      console.log(`  ${i + 1}) ${s.title} — ${s.artist} (${(s.firstDate ?? "").slice(0, 4)}, ${s.recordings} recordings)`),
+      console.log(
+        `  ${i + 1}) ${s.title} — ${s.artist} (${(s.firstDate ?? "").slice(0, 4)}, ${s.recordings} recordings)`,
+      ),
     );
     const pick = auto ? "" : await ask(`Which song? [1-${songs.length}, Enter = 1, r = search again]: `);
-    if (pick.toLowerCase() === "r") { inputTitle = ""; continue; }
+    if (pick.toLowerCase() === "r") {
+      inputTitle = "";
+      continue;
+    }
     const song = songs[(Number(pick) || 1) - 1];
     if (song) return { song, inputTitle, inputArtist };
     console.log("Not a valid choice.");
@@ -67,14 +72,20 @@ async function checkAll(song: Song): Promise<Map<string, Result>> {
   const results = await Promise.all(
     checkers.map(async (c) => {
       const r = await runCheck(c, song);
-      console.log(`  ${c.name}: ${r.status}${r.hits.length ? ` (${r.hits.length} found)` : ""}${r.note ? ` — ${r.note}` : ""}`);
+      console.log(
+        `  ${c.name}: ${r.status}${r.hits.length ? ` (${r.hits.length} found)` : ""}${r.note ? ` — ${r.note}` : ""}`,
+      );
       return r;
     }),
   );
   const { youtube: yt, musicbrainz: mb, since } = usageSummary();
-  const period = since ? `Since ${new Date(since).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })} PT` : "Today";
-  console.log(`  (${period}, by this app: YouTube ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString("en-US")} / ${yt.limit.toLocaleString("en-US")} units;`
-    + ` MusicBrainz ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? `, ${mb.limited} rate-limited` : ""})`);
+  const period = since
+    ? `Since ${new Date(since).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })} PT`
+    : "Today";
+  console.log(
+    `  (${period}, by this app: YouTube ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString("en-US")} / ${yt.limit.toLocaleString("en-US")} units;` +
+      ` MusicBrainz ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? `, ${mb.limited} rate-limited` : ""})`,
+  );
   return new Map(results.map((r) => [r.serviceId, r]));
 }
 
@@ -91,12 +102,15 @@ async function confirmHits(name: string, r: Result): Promise<Final> {
   const starred = shown.filter((h) => h.match === "yes");
   if (auto) {
     // Unconfirmed: starred hits count as yes; maybes stay maybe.
-    if (starred.length) return { status: statusFromAccepted(starred), preferred: starred[0], alternates: starred.slice(1) };
+    if (starred.length)
+      return { status: statusFromAccepted(starred), preferred: starred[0], alternates: starred.slice(1) };
     return { status: r.status, preferred: shown[0], alternates: shown.slice(1) };
   }
   console.log(`\n${name} (* = likely match):`);
   shown.forEach((h, i) =>
-    console.log(`  ${i + 1}) ${h.match === "yes" ? "*" : " "} ${h.title} — ${h.artist}${h.detail ? ` [${h.detail}]` : ""}   ${h.url ?? ""}`),
+    console.log(
+      `  ${i + 1}) ${h.match === "yes" ? "*" : " "} ${h.title} — ${h.artist}${h.detail ? ` [${h.detail}]` : ""}   ${h.url ?? ""}`,
+    ),
   );
   if (r.hits.length > shown.length) console.log(`  … ${r.hits.length - shown.length} more not shown`);
   const def = starred.length ? starred.map((h) => shown.indexOf(h) + 1).join(",") : "none";
@@ -104,7 +118,14 @@ async function confirmHits(name: string, r: Result): Promise<Final> {
   let accepted: Hit[] = [];
   if (ans === "") accepted = starred;
   else if (ans.toLowerCase() !== "n") {
-    accepted = [...new Set(ans.split(/[ ,]+/).map((n) => shown[Number(n) - 1]).filter((h): h is Hit => !!h))];
+    accepted = [
+      ...new Set(
+        ans
+          .split(/[ ,]+/)
+          .map((n) => shown[Number(n) - 1])
+          .filter((h): h is Hit => !!h),
+      ),
+    ];
   }
   const [preferred, ...alternates] = accepted;
   return { status: statusFromAccepted(accepted), preferred, alternates };
@@ -126,7 +147,9 @@ async function main() {
   for (const s of SERVICES) {
     const f = finals.get(s.id)!;
     const via = isDerived(s) ? ` (via ${SERVICES.find((x) => x.id === s.sameAs)?.name})` : "";
-    console.log(`  ${s.name.padEnd(17)} ${f.status.padEnd(11)} ${f.preferred?.url ?? (f.status === "unavailable" ? f.searchUrl : f.note) ?? ""}${via}`);
+    console.log(
+      `  ${s.name.padEnd(17)} ${f.status.padEnd(11)} ${f.preferred?.url ?? (f.status === "unavailable" ? f.searchUrl : f.note) ?? ""}${via}`,
+    );
   }
   const row = buildRow(SERVICES, { title: inputTitle, artist: inputArtist }, song, finals);
   const file = writeCsv(row);
@@ -135,5 +158,8 @@ async function main() {
 
 // Set exitCode instead of process.exit(): exiting while stdin closes crashes libuv on Windows.
 main()
-  .catch((e) => { console.error("Error:", errorMessage(e)); process.exitCode = 1; })
+  .catch((e) => {
+    console.error("Error:", errorMessage(e));
+    process.exitCode = 1;
+  })
   .finally(() => rl.close());

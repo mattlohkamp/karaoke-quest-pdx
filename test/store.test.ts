@@ -6,17 +6,33 @@ import { join } from "node:path";
 import { applyMemory, hitKey, JsonStore, songKey } from "../src/core/store.ts";
 import type { Hit, Result } from "../src/core/types.ts";
 
-const hit = (title: string, url?: string, artist = "Dolly Parton"): Hit => ({ title, artist, url, match: "yes", score: 8 });
+const hit = (title: string, url?: string, artist = "Dolly Parton"): Hit => ({
+  title,
+  artist,
+  url,
+  match: "yes",
+  score: 8,
+});
 const song = { title: "Jolene", artist: "Dolly Parton", mbid: "abc" };
 
 function withStore(fn: (s: JsonStore, file: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), "kq-store-"));
-  try { fn(new JsonStore(join(dir, "store.json")), join(dir, "store.json")); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try {
+    fn(new JsonStore(join(dir, "store.json")), join(dir, "store.json"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test("songKey: same song whatever the spelling or recording", () => {
-  assert.equal(songKey({ title: "Jolene", artist: "Dolly Parton" }), songKey({ title: "JOLENE", artist: "Parton, Dolly" }));
-  assert.notEqual(songKey({ title: "Jolene", artist: "Dolly Parton" }), songKey({ title: "Jolene", artist: "The White Stripes" }));
+  assert.equal(
+    songKey({ title: "Jolene", artist: "Dolly Parton" }),
+    songKey({ title: "JOLENE", artist: "Parton, Dolly" }),
+  );
+  assert.notEqual(
+    songKey({ title: "Jolene", artist: "Dolly Parton" }),
+    songKey({ title: "Jolene", artist: "The White Stripes" }),
+  );
 });
 
 test("hitKey: url when there is one, else title + artist + detail", () => {
@@ -25,42 +41,59 @@ test("hitKey: url when there is one, else title + artist + detail", () => {
   assert.notEqual(hitKey({ ...hit("Jolene"), detail: "private rooms" }), hitKey(hit("Jolene")));
 });
 
-test("record + get: accepted order, rejections, other users kept apart", () => withStore((store) => {
-  const a = hit("Jolene", "https://kf/1"), b = hit("Jolene (Live)", "https://kf/2"), c = hit("Jolene", "https://kf/3", "Cake");
-  store.record("local", song, { karafun: { status: "yes", accepted: [b, a], rejected: [c] } });
-  const mem = store.get("local", { title: "jolene", artist: "dolly parton" })!;
-  assert.deepEqual(mem.services.karafun.order, ["https://kf/2", "https://kf/1"]);
-  assert.equal(mem.services.karafun.hits["https://kf/3"], "rejected");
-  assert.equal(store.get("someone-else", song), undefined);
-}));
+test("record + get: accepted order, rejections, other users kept apart", () =>
+  withStore((store) => {
+    const a = hit("Jolene", "https://kf/1"),
+      b = hit("Jolene (Live)", "https://kf/2"),
+      c = hit("Jolene", "https://kf/3", "Cake");
+    store.record("local", song, { karafun: { status: "yes", accepted: [b, a], rejected: [c] } });
+    const mem = store.get("local", { title: "jolene", artist: "dolly parton" })!;
+    assert.deepEqual(mem.services.karafun.order, ["https://kf/2", "https://kf/1"]);
+    assert.equal(mem.services.karafun.hits["https://kf/3"], "rejected");
+    assert.equal(store.get("someone-else", song), undefined);
+  }));
 
-test("record: a later save wins per hit, decisions on hits not shown again are kept", () => withStore((store) => {
-  const a = hit("Jolene", "https://kf/1"), b = hit("Jolene (Live)", "https://kf/2");
-  store.record("local", song, { karafun: { status: "yes", accepted: [a, b], rejected: [] } });
-  store.record("local", song, { karafun: { status: "no", accepted: [], rejected: [a] } });
-  const k = store.get("local", song)!.services.karafun;
-  assert.equal(k.status, "no");
-  assert.equal(k.hits["https://kf/1"], "rejected");
-  assert.equal(k.hits["https://kf/2"], "accepted");
-  assert.deepEqual(k.order, []);
-}));
+test("record: a later save wins per hit, decisions on hits not shown again are kept", () =>
+  withStore((store) => {
+    const a = hit("Jolene", "https://kf/1"),
+      b = hit("Jolene (Live)", "https://kf/2");
+    store.record("local", song, { karafun: { status: "yes", accepted: [a, b], rejected: [] } });
+    store.record("local", song, { karafun: { status: "no", accepted: [], rejected: [a] } });
+    const k = store.get("local", song)!.services.karafun;
+    assert.equal(k.status, "no");
+    assert.equal(k.hits["https://kf/1"], "rejected");
+    assert.equal(k.hits["https://kf/2"], "accepted");
+    assert.deepEqual(k.order, []);
+  }));
 
-test("record: showOnly services keep only the verdict, nothing from the hits", () => withStore((store, file) => {
-  const v = hit("Jolene karaoke", "https://www.youtube.com/watch?v=aaa");
-  store.record("local", song, { youtube: { status: "yes", accepted: [v], rejected: [], showOnly: true } });
-  const y = store.get("local", song)!.services.youtube;
-  assert.equal(y.status, "yes");
-  assert.deepEqual(y.hits, {});
-  assert.deepEqual(y.order, []);
-  assert.ok(!readFileSync(file, "utf8").includes("watch?v="));
-}));
+test("record: showOnly services keep only the verdict, nothing from the hits", () =>
+  withStore((store, file) => {
+    const v = hit("Jolene karaoke", "https://www.youtube.com/watch?v=aaa");
+    store.record("local", song, { youtube: { status: "yes", accepted: [v], rejected: [], showOnly: true } });
+    const y = store.get("local", song)!.services.youtube;
+    assert.equal(y.status, "yes");
+    assert.deepEqual(y.hits, {});
+    assert.deepEqual(y.order, []);
+    assert.ok(!readFileSync(file, "utf8").includes("watch?v="));
+  }));
 
 test("applyMemory: marks decisions and moves earlier accepted hits first, preferred first", () => {
   const hits = [hit("A", "u1"), hit("B", "u2"), hit("C", "u3"), hit("D", "u4")];
   const r: Result = { serviceId: "karafun", status: "yes", hits };
-  const out = applyMemory(r, { status: "yes", decidedAt: "2026-12-09T00:00:00Z", hits: { u3: "accepted", u4: "accepted", u1: "rejected" }, order: ["u4", "u3"] });
-  assert.deepEqual(out.hits.map((h) => h.url), ["u4", "u3", "u1", "u2"]);
-  assert.deepEqual(out.hits.map((h) => h.decision), ["accepted", "accepted", "rejected", undefined]);
+  const out = applyMemory(r, {
+    status: "yes",
+    decidedAt: "2026-12-09T00:00:00Z",
+    hits: { u3: "accepted", u4: "accepted", u1: "rejected" },
+    order: ["u4", "u3"],
+  });
+  assert.deepEqual(
+    out.hits.map((h) => h.url),
+    ["u4", "u3", "u1", "u2"],
+  );
+  assert.deepEqual(
+    out.hits.map((h) => h.decision),
+    ["accepted", "accepted", "rejected", undefined],
+  );
   assert.equal(out.remembered?.status, "yes");
   assert.equal(applyMemory(r, undefined), r);
 });

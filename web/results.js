@@ -10,10 +10,18 @@ let sort = { key: "checked_at", dir: -1 }; // newest first
 const statusFilter = {}; // service id → status ("" = any)
 
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  return String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
 }
 function safeUrl(u) {
-  try { const p = new URL(u); return p.protocol === "https:" || p.protocol === "http:" ? p.href : ""; } catch { return ""; }
+  try {
+    const p = new URL(u);
+    return p.protocol === "https:" || p.protocol === "http:" ? p.href : "";
+  } catch {
+    return "";
+  }
 }
 function when(iso) {
   const d = new Date(iso);
@@ -25,7 +33,9 @@ function route() {
   const results = location.hash === "#results";
   $("#view-check").hidden = results;
   $("#view-results").hidden = !results;
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("current", (a.dataset.view === "results") === results));
+  document
+    .querySelectorAll("nav a")
+    .forEach((a) => a.classList.toggle("current", (a.dataset.view === "results") === results));
   if (results) void load();
 }
 window.addEventListener("hashchange", route);
@@ -65,16 +75,28 @@ function visibleRows() {
   const q = $("#filter").value.trim().toLowerCase();
   if (q) {
     list = list.filter((r) =>
-      [r.song_title, r.song_artist, r.input_title, r.input_artist, when(r.checked_at), ...services.map((s) => r[s.id])]
-        .some((v) => String(v ?? "").toLowerCase().includes(q)));
+      [
+        r.song_title,
+        r.song_artist,
+        r.input_title,
+        r.input_artist,
+        when(r.checked_at),
+        ...services.map((s) => r[s.id]),
+      ].some((v) =>
+        String(v ?? "")
+          .toLowerCase()
+          .includes(q),
+      ),
+    );
   }
   for (const [id, st] of Object.entries(statusFilter)) {
     if (st) list = list.filter((r) => (r[id] ?? "") === st);
   }
   const isStatus = services.some((s) => s.id === sort.key);
-  const val = (r) => (isStatus ? STATUS_RANK[r[sort.key] ?? ""] ?? 5 : String(r[sort.key] ?? "").toLowerCase());
+  const val = (r) => (isStatus ? (STATUS_RANK[r[sort.key] ?? ""] ?? 5) : String(r[sort.key] ?? "").toLowerCase());
   return list.toSorted((a, b) => {
-    const x = val(a), y = val(b);
+    const x = val(a),
+      y = val(b);
     return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || (b.checked_at ?? "").localeCompare(a.checked_at ?? "");
   });
 }
@@ -95,29 +117,42 @@ function renderHead() {
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#results-table thead").innerHTML = `
     <tr>${cols.map((c) => `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`).join("")}</tr>
-    <tr class="filters">${cols.map((c) => c.status
-      ? `<th><select data-status="${esc(c.key)}" aria-label="${esc(c.label)} status">
+    <tr class="filters">${cols
+      .map((c) =>
+        c.status
+          ? `<th><select data-status="${esc(c.key)}" aria-label="${esc(c.label)} status">
           ${["", "yes", "maybe", "unavailable", "no", "error"].map((v) => `<option value="${v}" ${statusFilter[c.key] === v ? "selected" : ""}>${v || "any"}</option>`).join("")}
         </select></th>`
-      : "<th></th>").join("")}</tr>`;
+          : "<th></th>",
+      )
+      .join("")}</tr>`;
 }
 
 function renderBody() {
   const list = visibleRows();
   const cols = columns();
-  $("#results-table tbody").innerHTML = list.length ? list.map((r) => `<tr>${cols.map((c) => {
-    if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
-    if (!c.status) return `<td>${esc(r[c.key])}</td>`;
-    const st = r[c.key] ?? "";
-    if (!st) return `<td></td>`;
-    const href = safeUrl(r[`${c.key}_url`] ?? "");
-    const alts = (r[`${c.key}_alts`] ?? "").split(" ").filter(Boolean).length;
-    const badge = `<span class="badge ${esc(st)}">${esc(st)}</span>`;
-    return `<td class="nowrap">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${badge}</a>` : badge}${alts ? ` <span class="hint" title="${alts} alternate link${alts === 1 ? "" : "s"} in the CSV">+${alts}</span>` : ""}</td>`;
-  }).join("")}</tr>`).join("")
+  $("#results-table tbody").innerHTML = list.length
+    ? list
+        .map(
+          (r) =>
+            `<tr>${cols
+              .map((c) => {
+                if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
+                if (!c.status) return `<td>${esc(r[c.key])}</td>`;
+                const st = r[c.key] ?? "";
+                if (!st) return `<td></td>`;
+                const href = safeUrl(r[`${c.key}_url`] ?? "");
+                const alts = (r[`${c.key}_alts`] ?? "").split(" ").filter(Boolean).length;
+                const badge = `<span class="badge ${esc(st)}">${esc(st)}</span>`;
+                return `<td class="nowrap">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${badge}</a>` : badge}${alts ? ` <span class="hint" title="${alts} alternate link${alts === 1 ? "" : "s"} in the CSV">+${alts}</span>` : ""}</td>`;
+              })
+              .join("")}</tr>`,
+        )
+        .join("")
     : `<tr><td colspan="${cols.length}" class="hint">${rows.length ? "No rows match the filters." : "Nothing saved yet. Check a song and save it."}</td></tr>`;
   const songs = new Set(rows.map(songKey)).size;
-  $("#count").textContent = `${list.length} shown · ${rows.length} saved check${rows.length === 1 ? "" : "s"} of ${songs} song${songs === 1 ? "" : "s"}`;
+  $("#count").textContent =
+    `${list.length} shown · ${rows.length} saved check${rows.length === 1 ? "" : "s"} of ${songs} song${songs === 1 ? "" : "s"}`;
 }
 
 $("#results-table").addEventListener("click", (e) => {
@@ -145,7 +180,12 @@ function clearFilter() {
   $("#filter").focus();
 }
 $("#filter").addEventListener("input", onFilter);
-$("#filter").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#filter").value) { e.preventDefault(); clearFilter(); } });
+$("#filter").addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#filter").value) {
+    e.preventDefault();
+    clearFilter();
+  }
+});
 $("#filter-clear").addEventListener("click", clearFilter);
 $("#latest").addEventListener("change", renderBody);
 $("#reload").addEventListener("click", load);

@@ -21,25 +21,28 @@ Start a session by double-clicking `start-claude.bat` (git pull, claude update, 
 Setup that's done: GitHub repo `mattlohkamp/karaoke-quest-pdx` (pushes go through the Bitwarden SSH agent and may ask for approval); Google Cloud project `karaoke-quest-pdx` with a YouTube Data API v3 key in the local `.env` (git-ignored; on another PC, make a key the same way or copy `.env` over).
 
 Open questions for the user:
+
 - **Exact YouTube quota from Google:** needs a service account (API keys can't read Cloud Monitoring). The user decided 2026-12-09 it's too complicated for now; local counter + console is enough. Revisit for a hosted version.
 
 Next, in order:
+
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. Lint/format (Phase 0): oxlint + oxfmt (user, 2026-12-09).
-3. Results: delete entries (user, 2026-12-09).
-4. Favorites and named playlists: star songs, add songs to playlists by name (user, 2026-12-09). Personal choices, so they belong in the store (PLAN: hosted service).
-5. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
+2. Results: delete entries (user, 2026-12-09).
+3. Favorites and named playlists: star songs, add songs to playlists by name (user, 2026-12-09). Personal choices, so they belong in the store (PLAN: hosted service).
+4. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
 ## Phase 0: Setup
+
 - [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)
 - [x] Choose direction: TypeScript/Node, local web GUI; headless browser only if a service needs it
 - [x] Scaffold shared types, resolver, services, CLI (`src/core`, `src/resolve`, `src/services`, `src/cli.ts`)
 - [x] Scaffold server and web UI (`src/server.ts`, `web/`)
 - [x] Test runner (`npm test`, node:test) and type-check (`npm run typecheck`, tsc)
-- [ ] Lint, format
+- [x] Lint, format: `npm run lint` (oxlint, type-aware), `npm run format` (oxfmt); `npm run check` runs type-check, lint, format check and tests
 - [-] Playwright with permanent profile (not needed so far; see PLAN Decisions)
 
 ## Phase 1: One song
+
 - [x] MusicBrainz resolver (`src/resolve/musicbrainz.ts`)
 - [x] GUI: search and confirm song
 - [x] Investigate services
@@ -67,6 +70,7 @@ Next, in order:
 - [x] Tests with fixtures (handwritten, small; no live calls)
 
 ## Phase 2: A list
+
 - [ ] List input (paste or file)
 - [ ] Batch resolve and confirm
 - [ ] Batch checks with concurrency limits and cache

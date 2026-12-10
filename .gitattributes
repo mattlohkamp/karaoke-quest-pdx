@@ -1,0 +1,4 @@
+# LF everywhere, on every PC, whatever core.autocrlf says: oxfmt writes LF and can't auto-detect.
+* text=auto eol=lf
+# cmd.exe wants CRLF.
+*.bat text eol=crlf

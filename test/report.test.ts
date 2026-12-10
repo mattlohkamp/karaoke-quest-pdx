@@ -12,19 +12,27 @@ const hit = (url: string): Hit => ({ title: "Jolene", artist: "Dolly Parton", ur
 const services: Service[] = [
   { id: "karafun", name: "KaraFun", check: async () => ({ serviceId: "karafun", status: "no", hits: [] }) },
   { id: "hallway", name: "Hallway PDX", sameAs: "karafun" },
-  { id: "youtube", name: "YouTube", showOnly: true, check: async () => ({ serviceId: "youtube", status: "no", hits: [] }) },
+  {
+    id: "youtube",
+    name: "YouTube",
+    showOnly: true,
+    check: async () => ({ serviceId: "youtube", status: "no", hits: [] }),
+  },
 ];
 const song = { title: "Jolene", artist: "Dolly Parton", mbid: "abc" };
 
 function finals(): Map<string, Final> {
   const f = new Map<string, Final>([
     ["karafun", { status: "yes", preferred: hit("https://kf/1"), alternates: [hit("https://kf/2")] }],
-    ["youtube", {
-      status: "yes",
-      preferred: hit("https://www.youtube.com/watch?v=aaa"),
-      alternates: [hit("https://www.youtube.com/watch?v=bbb")],
-      searchUrl: "https://www.youtube.com/results?search_query=jolene",
-    }],
+    [
+      "youtube",
+      {
+        status: "yes",
+        preferred: hit("https://www.youtube.com/watch?v=aaa"),
+        alternates: [hit("https://www.youtube.com/watch?v=bbb")],
+        searchUrl: "https://www.youtube.com/results?search_query=jolene",
+      },
+    ],
   ]);
   fillDerived(services, f);
   return f;
@@ -61,7 +69,12 @@ test("writeCsv: header once, quotes cells with commas", () => {
 
 test("buildRow: an unavailable song links the service's search", () => {
   const f = finals();
-  f.set("karafun", { status: "unavailable", preferred: { ...hit(""), url: undefined, unavailable: true }, alternates: [], searchUrl: "https://kf/search?q=x" });
+  f.set("karafun", {
+    status: "unavailable",
+    preferred: { ...hit(""), url: undefined, unavailable: true },
+    alternates: [],
+    searchUrl: "https://kf/search?q=x",
+  });
   fillDerived(services, f);
   const row = buildRow(services, { title: "x", artist: "" }, song, f);
   assert.equal(row.karafun, "unavailable");
@@ -70,7 +83,11 @@ test("buildRow: an unavailable song links the service's search", () => {
 });
 
 test("parseCsv: quotes, commas, doubled quotes, newlines, CRLF", () => {
-  assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi"""\n"two\nlines",\n'), [["a", "b"], ["x, y", 'say "hi"'], ["two\nlines", ""]]);
+  assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi"""\n"two\nlines",\n'), [
+    ["a", "b"],
+    ["x, y", 'say "hi"'],
+    ["two\nlines", ""],
+  ]);
 });
 
 test("readResults: reads every results*.csv, round-trips writeCsv", () => {
@@ -92,7 +109,8 @@ test("usage: counts per API per Pacific day, rate-limited separately, resets on 
   const file = join(dir, "sub", "usage.json");
   try {
     // 2026-12-10 07:59 UTC is still 2026-12-09 in Pacific (UTC-8); 08:00 UTC is the next quota day.
-    const late = new Date("2026-12-10T07:59:00Z"), next = new Date("2026-12-10T08:00:00Z");
+    const late = new Date("2026-12-10T07:59:00Z"),
+      next = new Date("2026-12-10T08:00:00Z");
     assert.equal(quotaDay(late), "2026-12-09");
     assert.equal(quotaDay(next), "2026-12-10");
     recordRequest("YouTube", false, file, late);

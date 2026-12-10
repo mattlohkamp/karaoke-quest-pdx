@@ -38,7 +38,7 @@ export const babyKetten: Checker = {
     // Title spelled differently? Search by artist and match titles on our side.
     if (hits.length === 0 && song.artist) {
       const key = artistKeyword(song.artist);
-      if (key.length >= 3) hits = keepLikely(toHits(song, [...rows, ...await search(key, "artist")]));
+      if (key.length >= 3) hits = keepLikely(toHits(song, [...rows, ...(await search(key, "artist"))]));
     }
     return {
       serviceId: this.id,

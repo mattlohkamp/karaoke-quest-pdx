@@ -28,21 +28,31 @@ export function parseSearch(html: string): KfRow[] {
       if (title && !rows.has(key)) rows.set(key, { title, artist, unavailable: true });
       return;
     }
-    let title = "", artist = "", url = "";
-    $(el).find("a[href*='/karaoke/']").each((_i, a) => {
-      const href = $(a).attr("href") ?? "";
-      const text = $(a).text().trim();
-      if (!text) return;
-      if (!url && SONG_HREF.test(href)) { url = new URL(href, "https://www.karafun.com").href; title = text; }
-      else if (!artist && ARTIST_HREF.test(href)) artist = text;
-    });
+    let title = "",
+      artist = "",
+      url = "";
+    $(el)
+      .find("a[href*='/karaoke/']")
+      .each((_i, a) => {
+        const href = $(a).attr("href") ?? "";
+        const text = $(a).text().trim();
+        if (!text) return;
+        if (!url && SONG_HREF.test(href)) {
+          url = new URL(href, "https://www.karafun.com").href;
+          title = text;
+        } else if (!artist && ARTIST_HREF.test(href)) artist = text;
+      });
     if (url && title && !rows.has(url)) rows.set(url, { title, artist, url });
   });
   return [...rows.values()];
 }
 
 export function toHits(song: Song, rows: KfRow[]): Hit[] {
-  return rows.map((r) => ({ ...r, ...rate(song, r.title, r.artist), ...(r.unavailable ? { detail: "Not yet available" } : {}) }));
+  return rows.map((r) => ({
+    ...r,
+    ...rate(song, r.title, r.artist),
+    ...(r.unavailable ? { detail: "Not yet available" } : {}),
+  }));
 }
 
 const searchUrl = (q: string) => `https://www.karafun.com/search/?${new URLSearchParams({ query: q })}`;

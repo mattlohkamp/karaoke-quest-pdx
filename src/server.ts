@@ -61,7 +61,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 function parseSong(v: unknown): Song {
-  if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string" || !v.title) throw new Error("bad song");
+  if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string" || !v.title)
+    throw new Error("bad song");
   return { title: v.title, artist: v.artist, mbid: optStr(v.mbid) };
 }
 
@@ -99,9 +100,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "GET" && path === "/api/services") {
-    return json(res, 200, SERVICES.map((s) => (isDerived(s)
-      ? { id: s.id, name: s.name, sameAs: s.sameAs }
-      : { id: s.id, name: s.name, showOnly: !!s.showOnly })));
+    return json(
+      res,
+      200,
+      SERVICES.map((s) =>
+        isDerived(s)
+          ? { id: s.id, name: s.name, sameAs: s.sameAs }
+          : { id: s.id, name: s.name, showOnly: !!s.showOnly },
+      ),
+    );
   }
 
   if (req.method === "GET" && path === "/api/songs") {
@@ -109,7 +116,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const artist = url.searchParams.get("artist")?.trim() ?? "";
     if (!title) return json(res, 400, { error: "title is required" });
     const songs = await resolveSong(title, artist);
-    return json(res, 200, songs.map((s) => ({ ...s, checkedAt: store.get(USER, s)?.decidedAt })));
+    return json(
+      res,
+      200,
+      songs.map((s) => ({ ...s, checkedAt: store.get(USER, s)?.decidedAt })),
+    );
   }
 
   if (req.method === "GET" && path === "/api/check") {
@@ -117,10 +128,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
     const checkers = SERVICES.filter((s): s is Checker => !isDerived(s));
     const memory = store.get(USER, song);
-    await Promise.all(checkers.map(async (c) => {
-      const r = applyMemory(await runCheck(c, song), memory?.services[c.id]);
-      if (!res.writableEnded) res.write(`event: result\ndata: ${JSON.stringify(r)}\n\n`);
-    }));
+    await Promise.all(
+      checkers.map(async (c) => {
+        const r = applyMemory(await runCheck(c, song), memory?.services[c.id]);
+        if (!res.writableEnded) res.write(`event: result\ndata: ${JSON.stringify(r)}\n\n`);
+      }),
+    );
     res.write("event: done\ndata: {}\n\n");
     return res.end();
   }
@@ -147,7 +160,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       });
     }
     fillDerived(SERVICES, finals);
-    const row = buildRow(SERVICES, { title: optStr(input.title) ?? "", artist: optStr(input.artist) ?? "" }, song, finals);
+    const row = buildRow(
+      SERVICES,
+      { title: optStr(input.title) ?? "", artist: optStr(input.artist) ?? "" },
+      song,
+      finals,
+    );
     const file = writeCsv(row);
     const signOffs: Record<string, SignOff> = {};
     for (const s of SERVICES) {
@@ -184,14 +202,19 @@ server.listen(PORT, HOST, () => {
   if (!process.argv.includes("--no-open")) openBrowser(link);
 });
 server.on("error", (e: NodeJS.ErrnoException) => {
-  if (e.code === "EADDRINUSE") console.error(`Port ${PORT} is in use. Is the app already running? Set PORT=<n> to use another.`);
+  if (e.code === "EADDRINUSE")
+    console.error(`Port ${PORT} is in use. Is the app already running? Set PORT=<n> to use another.`);
   else console.error(e);
   process.exitCode = 1;
 });
 
 /** Open the link in the user's default browser, with their normal profile. */
 function openBrowser(link: string) {
-  const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", link]]
-    : process.platform === "darwin" ? ["open", [link]] : ["xdg-open", [link]];
+  const [cmd, args] =
+    process.platform === "win32"
+      ? ["cmd", ["/c", "start", "", link]]
+      : process.platform === "darwin"
+        ? ["open", [link]]
+        : ["xdg-open", [link]];
   spawn(cmd, args, { stdio: "ignore", detached: true }).unref();
 }

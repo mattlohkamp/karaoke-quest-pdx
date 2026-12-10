@@ -5,7 +5,8 @@ import type { Match, Song } from "./types.ts";
 /** Lowercase, strip accents and punctuation, "&" → "and", drop a leading "the". */
 export function norm(s: string): string {
   return s
-    .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[’'`]/g, "")
@@ -21,7 +22,10 @@ export function coreTitle(s: string): string {
 
 /** Title for sending to a search box: no parentheticals, original wording. */
 export function searchTitle(s: string): string {
-  return s.replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim();
+  return s
+    .replace(/\(.*?\)|\[.*?\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** "Springsteen, Bruce" → "Bruce Springsteen"; "Beatles, The" → "The Beatles". Leaves multi-comma names alone. */
@@ -37,7 +41,8 @@ export function coreArtist(s: string): string {
 
 /** 2 = same artist, 1 = one name contains the other (e.g. "Bruce Springsteen & The E Street Band"), 0 = different. */
 export function artistStrength(candidate: string, wanted: string): 0 | 1 | 2 {
-  const c = coreArtist(candidate), w = coreArtist(wanted);
+  const c = coreArtist(candidate),
+    w = coreArtist(wanted);
   if (!c || !w) return 0;
   if (c === w) return 2;
   const [short, long] = c.length < w.length ? [c, w] : [w, c];
@@ -46,9 +51,11 @@ export function artistStrength(candidate: string, wanted: string): 0 | 1 | 2 {
 
 /** Rate one service entry against the song. */
 export function rate(song: Song, title: string, artist: string): { match: Match; score: number } {
-  const t = coreTitle(title), w = coreTitle(song.title);
+  const t = coreTitle(title),
+    w = coreTitle(song.title);
   const titleExact = t === w && t.length > 0;
-  const titleLoose = !titleExact && Math.min(t.length, w.length) >= 3 && (` ${t} `.includes(` ${w} `) || ` ${w} `.includes(` ${t} `));
+  const titleLoose =
+    !titleExact && Math.min(t.length, w.length) >= 3 && (` ${t} `.includes(` ${w} `) || ` ${w} `.includes(` ${t} `));
   const a = artistStrength(artist, song.artist);
   // +1 when the full title matches too, so "Valerie" outranks "Valerie (Live BBC Radio 1)".
   const fullTitle = norm(title) === norm(song.title) ? 1 : 0;
@@ -59,5 +66,9 @@ export function rate(song: Song, title: string, artist: string): { match: Match;
 
 /** The longest word of the artist's name: a safe substring for artist-field searches. */
 export function artistKeyword(artist: string): string {
-  return coreArtist(artist).split(" ").toSorted((a, b) => b.length - a.length)[0] ?? "";
+  return (
+    coreArtist(artist)
+      .split(" ")
+      .toSorted((a, b) => b.length - a.length)[0] ?? ""
+  );
 }

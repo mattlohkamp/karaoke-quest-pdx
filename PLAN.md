@@ -3,7 +3,7 @@
 Internal, agent-facing. The work plan, design decisions, and lessons learned.
 Progress against this plan is tracked in [STATE.md](STATE.md). Human-facing docs live in [README.md](README.md).
 
-**Keeping docs current:** When you finish or start a task, update STATE.md. When you learn something non-obvious (a service's quirk, a dead end, a decision), add it to *Lessons* or *Decisions* below. Keep README.md terse; update it only when usage or behavior visible to users changes.
+**Keeping docs current:** When you finish or start a task, update STATE.md. When you learn something non-obvious (a service's quirk, a dead end, a decision), add it to _Lessons_ or _Decisions_ below. Keep README.md terse; update it only when usage or behavior visible to users changes.
 
 ---
 
@@ -24,15 +24,15 @@ Phase 1 handles one song at a time. Phase 2 handles a list and shows a table: on
 
 ## Services
 
-| Service | Kind | Notes to investigate |
-|---|---|---|
-| Baby Ketten Klub | Portland venue: main room + private rooms | **Investigated 2026-12-09.** Public JSON API, no browser needed. Two songbooks: `public` and `private`; we check `private` only (see *Decisions*). See *Lessons*. |
-| Punchbowl Social | Venue chain (Portland location) | **Investigated 2026-12-09.** Same platform as Voicebox (pbs-karaoke.com), different org id. See *Lessons*. Per-location catalog vs chain-wide still unknown. |
-| Voicebox Lounge | Portland venue, private rooms | **Investigated 2026-12-09.** Public JSON API (vbsongs.com), no browser needed. Song IDs give per-song links. See *Lessons*. |
-| KaraFun | Online catalog and app | **Investigated 2026-12-09.** Server-rendered HTML search, parse with plain HTTP; no browser needed. Stable per-song URLs. See *Lessons*. |
-| Capitol | Portland karaoke bar | **Investigated 2026-12-09, blocked.** Karanook songbook platform with a JSON search API, but the API host has no DNS records right now. See *Lessons*. |
-| Hallway PDX | Portland venue, private bookings | **Uses KaraFun (per user, 2026-12-09).** No adapter of its own: copies KaraFun's result. Booking page: `https://www.hallwaypdx.com/appointments`. |
-| YouTube | Video search | **Decided 2026-12-09:** YouTube Data API v3 search only. Needs an API key. Tested live 2026-12-09. See *Lessons*. |
+| Service          | Kind                                      | Notes to investigate                                                                                                                                              |
+| ---------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baby Ketten Klub | Portland venue: main room + private rooms | **Investigated 2026-12-09.** Public JSON API, no browser needed. Two songbooks: `public` and `private`; we check `private` only (see _Decisions_). See _Lessons_. |
+| Punchbowl Social | Venue chain (Portland location)           | **Investigated 2026-12-09.** Same platform as Voicebox (pbs-karaoke.com), different org id. See _Lessons_. Per-location catalog vs chain-wide still unknown.      |
+| Voicebox Lounge  | Portland venue, private rooms             | **Investigated 2026-12-09.** Public JSON API (vbsongs.com), no browser needed. Song IDs give per-song links. See _Lessons_.                                       |
+| KaraFun          | Online catalog and app                    | **Investigated 2026-12-09.** Server-rendered HTML search, parse with plain HTTP; no browser needed. Stable per-song URLs. See _Lessons_.                          |
+| Capitol          | Portland karaoke bar                      | **Investigated 2026-12-09, blocked.** Karanook songbook platform with a JSON search API, but the API host has no DNS records right now. See _Lessons_.            |
+| Hallway PDX      | Portland venue, private bookings          | **Uses KaraFun (per user, 2026-12-09).** No adapter of its own: copies KaraFun's result. Booking page: `https://www.hallwaypdx.com/appointments`.                 |
+| YouTube          | Video search                              | **Decided 2026-12-09:** YouTube Data API v3 search only. Needs an API key. Tested live 2026-12-09. See _Lessons_.                                                 |
 
 Several venues may use the same songbook vendor. If so, build one adapter for that vendor and configure it per venue. **Confirmed:** Voicebox and Punchbowl share one platform. One adapter, configured with `{ host, organization }` per venue.
 
@@ -62,25 +62,29 @@ GUI (browser) ⇄ local Node server
 
 ## Open decisions
 
+None right now.
 
 ## Phases
 
 ### Phase 0: Setup
+
 - Scaffold TypeScript monorepo or single package: server, web UI, shared types (Song, Adapter, Result).
 - Test runner, lint, format.
-- No Playwright for now: every service answers plain HTTP (see *Decisions*). If one ever needs a browser, set it up with the permanent profile (see *Lessons*).
+- No Playwright for now: every service answers plain HTTP (see _Decisions_). If one ever needs a browser, set it up with the permanent profile (see _Lessons_).
 - `.env` (git-ignored) for `YOUTUBE_API_KEY`.
 
 ### Phase 1: One song
+
 1. MusicBrainz resolver: free-text search → ranked candidates.
 2. GUI: search box, candidate list, confirm song.
-3. Investigate each service. Record how its songbook is reached (API, JSON endpoint, HTML, PDF, needs JS) in *Lessons*.
+3. Investigate each service. Record how its songbook is reached (API, JSON endpoint, HTML, PDF, needs JS) in _Lessons_.
 4. Adapters, simplest first: Baby Ketten, then the Voicebox/Punchbowl platform adapter, then KaraFun, then YouTube.
 5. GUI: per-service results streaming in, with accept/reject on each hit, then a final summary with links.
 6. Store confirmations.
 7. Tests with recorded fixtures (saved responses), so tests don't hit live sites.
 
 ### Phase 2: A list
+
 1. Enter or paste a list of songs (one per line), or upload a file.
 2. Resolve each; the user confirms each resolution (batch-friendly UI: accept top match by default, flag ambiguous ones).
 3. Check every song, with concurrency limits and the cache.
@@ -88,6 +92,7 @@ GUI (browser) ⇄ local Node server
 5. Export as CSV and/or Markdown.
 
 ### Later (not committed)
+
 - More Portland venues.
 - Import playlists (Spotify, etc.).
 - Desktop wrapper (Tauri or Electron) around the same web UI, if one-click launch matters.
@@ -98,11 +103,12 @@ GUI (browser) ⇄ local Node server
 Possible later: an online service where users register and keep their own song lists, recording which services support each song. At a venue, a user opens the list filtered to that venue and taps links to queue songs.
 
 Not being built now, but avoid choices that block it:
+
 - **Store behind an interface.** Local JSON/SQLite now; a hosted database later. Don't let UI or adapters touch storage directly.
 - **User-scoped data model.** Key confirmed songs and matches by a user/list id from the start, even if there's only one local user.
 - **Separate shared facts from personal choices.** "Service X has song Y at URL Z" is shared and cacheable across users. "I accepted this match" and "this song is on my list" are personal.
 - **Venue view.** A phone-friendly page: pick a service, see your supported songs, tap a link to open or queue it. Worth building locally too.
-- **Server-side scraping.** Adapters must run without a GUI and without the local machine. The permanent-profile rule (see *Lessons*) is about this Windows machine; a hosted deployment would need its own browser setup.
+- **Server-side scraping.** Adapters must run without a GUI and without the local machine. The permanent-profile rule (see _Lessons_) is about this Windows machine; a hosted deployment would need its own browser setup.
 - **Scraping at scale.** Per-user lookups multiply load on venue sites. A hosted version should lean on the shared cache and periodic songbook refreshes rather than live per-request scraping. Check each site's terms before hosting.
 
 ## Decisions
@@ -117,7 +123,7 @@ Not being built now, but avoid choices that block it:
 - **2026-12-09: Private rooms only, for now.** The app is about private-room karaoke. Baby Ketten checks only its `private` songbook (no main room). Public karaoke venues (e.g. Alibi) may come later; then decide how to show a venue with both kinds (one column or two).
 - **2026-12-09: User-Agent names the public GitHub repo as contact** (`karaoke-quest-pdx/0.1 ( https://github.com/mattlohkamp/karaoke-quest-pdx )`), as MusicBrainz asks. Sent to every service; it's a project URL, not personal details.
 - **2026-12-09: Store is a JSON file behind an interface.** `out/store.json`, via `Store` in `src/core/store.ts` (only the server touches it). No dependencies, readable by eye; swap in SQLite or a hosted database behind the same interface when it outgrows a file. Keyed by user (`local` for now), then song (normalized artist + full title, so a different MusicBrainz recording of the same song still matches), then service. Holds personal choices only: per hit (its URL, else normalized title/artist/detail) accepted or rejected, the accepted order (preferred first), the final status. The CSV stays the readable log of every save; the store is what the GUI reads back. Saving counts as sign-off: ticked hits are accepted and the other shown hits rejected, except on a card left untouched with nothing ticked (the app's guess, not a decision).
-- **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see *Future direction*.
+- **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see _Future direction_.
 - **2026-12-09: Scraping is expected.** Plan for a headless browser. Starting suggestion: TypeScript/Node + Playwright or Puppeteer. Not a hard rule.
 
 ## Lessons
@@ -195,9 +201,9 @@ _Record anything non-obvious here: service quirks, dead ends, things that broke.
   - Ran as plain TypeScript on Node 25 with no build step. That holds for `src/` too: Node strips types, `tsc` only type-checks (`npm run typecheck`).
   - **MusicBrainz free text (`dismax=true`) is poor:** for "dancing in the dark springsteen" the top hits were covers titled "Dancing in the Dark (Springsteen)". Use **structured fields** instead: `recording:"<title>" AND artist:"<artist>"`. So the GUI should ask for title and artist separately, or split the input before querying.
   - **One song = many recordings.** Springsteen's song comes back as hundreds of recordings (mostly live). Group by core title + primary artist (first `artist-credit` name, so "Bruce Springsteen & The E Street Band" merges with "Bruce Springsteen") and rank groups by recording count. That gives a clean pick list: title-only "dancing in the dark" → Springsteen, 4Tune 500, Sinatra, Garner, Bennett…
-  - The spike's `mbid` is the group's earliest recording, which can be an odd one (e.g. the 1984 *extended remix*). For a real canonical id, look at MusicBrainz **works** or **release groups** later.
+  - The spike's `mbid` is the group's earliest recording, which can be an odd one (e.g. the 1984 _extended remix_). For a real canonical id, look at MusicBrainz **works** or **release groups** later.
   - **MusicBrainz rate limit:** back-to-back runs got `503`. Retry with backoff (honor `Retry-After`) and keep ≥1 s between requests.
-  - **MusicBrainz access (2026-12-09):** no API key or account needed to search or read; auth is only for editing/submitting. No daily quota, just ~1 request/s per IP. They ask for a User-Agent of the form `AppName/version ( contact-url-or-email )`; ours names the GitHub repo (see *Decisions*). The usage counter shows how many MusicBrainz requests were rate-limited.
+  - **MusicBrainz access (2026-12-09):** no API key or account needed to search or read; auth is only for editing/submitting. No daily quota, just ~1 request/s per IP. They ask for a User-Agent of the form `AppName/version ( contact-url-or-email )`; ours names the GitHub repo (see _Decisions_). The usage counter shows how many MusicBrainz requests were rate-limited.
   - **Voicebox:** combined `"<artist> <title>"` query → exact hit (Springsteen → song 2012). When the combined query finds nothing (Sinatra), fall back to title only and let scoring show there's no artist match. Voicebox has no Sinatra or Esquivel version; the spike correctly reported `no`.
   - **Windows + Node quirk:** calling `process.exit()` while readline still holds stdin crashes libuv (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`). Set `process.exitCode` and close readline instead.
   - **Piped input:** `readline/promises` `question()` drops lines that arrive before it's called. Read lines through the async iterator instead; then both a terminal and piped answers work.

@@ -47,7 +47,9 @@ type StoreFile = { version: 1; users: Record<string, { songs: Record<string, Son
 
 export class JsonStore implements Store {
   private file: string;
-  constructor(file = join(OUT_DIR, "store.json")) { this.file = file; }
+  constructor(file = join(OUT_DIR, "store.json")) {
+    this.file = file;
+  }
 
   private load(): StoreFile {
     if (!existsSync(this.file)) return { version: 1, users: {} };
@@ -103,7 +105,13 @@ export type RememberedResult = Omit<Result, "hits"> & {
 export function applyMemory(r: Result, mem: ServiceMemory | undefined): RememberedResult {
   if (!mem) return r;
   const hits = r.hits.map((h) => ({ ...h, decision: mem.hits[hitKey(h)] }));
-  const rank = (h: Hit) => { const i = mem.order.indexOf(hitKey(h)); return i < 0 ? Infinity : i; };
-  const sorted = hits.map((h, i) => ({ h, i })).toSorted((a, b) => rank(a.h) - rank(b.h) || a.i - b.i).map((x) => x.h);
+  const rank = (h: Hit) => {
+    const i = mem.order.indexOf(hitKey(h));
+    return i < 0 ? Infinity : i;
+  };
+  const sorted = hits
+    .map((h, i) => ({ h, i }))
+    .toSorted((a, b) => rank(a.h) - rank(b.h) || a.i - b.i)
+    .map((x) => x.h);
   return { ...r, hits: sorted, remembered: { status: mem.status, decidedAt: mem.decidedAt } };
 }

@@ -52,8 +52,11 @@ export function buildRow(
       continue;
     }
     // An unavailable song has no page of its own: link the service's search instead.
-    row[`${s.id}_url`] = f.preferred?.url ?? (f.status === "unavailable" ? f.searchUrl ?? "" : "");
-    row[`${s.id}_alts`] = f.alternates.map((h) => h.url ?? "").filter(Boolean).join(" ");
+    row[`${s.id}_url`] = f.preferred?.url ?? (f.status === "unavailable" ? (f.searchUrl ?? "") : "");
+    row[`${s.id}_alts`] = f.alternates
+      .map((h) => h.url ?? "")
+      .filter(Boolean)
+      .join(" ");
   }
   return row;
 }
@@ -79,9 +82,11 @@ export function writeCsv(row: Record<string, string>, outDir = OUT_DIR): string 
 /** Every saved row from out/results*.csv (files started when the columns changed included), oldest file first. */
 export function readResults(outDir = OUT_DIR): Record<string, string>[] {
   if (!existsSync(outDir)) return [];
-  return readdirSync(outDir)
-    .filter((f) => /^results.*\.csv$/.test(f))
-    // results.csv is the original; results-<timestamp>.csv files were started later, in time order.
-    .toSorted((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
-    .flatMap((f) => parseCsvObjects(readFileSync(join(outDir, f), "utf8")).map((r) => ({ ...r, file: f })));
+  return (
+    readdirSync(outDir)
+      .filter((f) => /^results.*\.csv$/.test(f))
+      // results.csv is the original; results-<timestamp>.csv files were started later, in time order.
+      .toSorted((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
+      .flatMap((f) => parseCsvObjects(readFileSync(join(outDir, f), "utf8")).map((r) => ({ ...r, file: f })))
+  );
 }

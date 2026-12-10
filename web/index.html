@@ -1,80 +1,99 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>karaoke-quest-pdx</title>
-  <link rel="stylesheet" href="/app.css">
-  <script type="module" src="/app.js"></script>
-  <script type="module" src="/results.js"></script>
-</head>
-<body>
-  <header>
-    <h1>karaoke-quest-pdx</h1>
-    <p>Can I sing it in Portland?</p>
-    <nav>
-      <a href="#" data-view="check">Check a song</a>
-      <a href="#results" data-view="results">Results</a>
-      <span class="usage hint">
-        <span id="yt-usage" title="YouTube searches made by this app since midnight Pacific, when YouTube's daily quota resets. Each search costs 100 of the 10,000 daily units. Google Cloud console has the official figure."></span>
-        <span id="mb-usage" title="MusicBrainz requests made by this app today (same day as YouTube's: since midnight Pacific). MusicBrainz has no daily limit, only about 1 request per second; rate-limited requests are retried after a pause."></span>
-      </span>
-    </nav>
-  </header>
-
-  <main id="view-check">
-    <section id="search">
-      <form id="search-form" autocomplete="off">
-        <label>Song title <input name="title" required placeholder="Jolene"></label>
-        <label>Artist <span class="hint">(optional)</span> <input name="artist" placeholder="Dolly Parton"></label>
-        <button type="submit">Search</button>
-      </form>
-    </section>
-
-    <section id="songs" hidden>
-      <h2>Which song do you mean?</h2>
-      <ol id="song-list" class="song-list"></ol>
-    </section>
-
-    <section id="results" hidden>
-      <div class="results-head">
-        <h2 id="results-title"></h2>
-        <p class="hint">Tick the versions that are really this song. ★ marks your preferred one. Untouched cards keep the app's guess. <em>Unavailable</em> means the service lists the song but you can't sing it yet.</p>
-      </div>
-      <div id="cards" class="cards"></div>
-      <div class="actions">
-        <button id="save" type="button" disabled>Save</button>
-        <span id="save-msg" class="hint" role="status"></span>
-      </div>
-    </section>
-
-    <section id="summary" hidden>
-      <h2 id="summary-title"></h2>
-      <table id="summary-table"></table>
-      <p id="summary-file" class="hint"></p>
-      <button id="again" type="button">Check another song</button>
-      <a href="#results">See all results</a>
-    </section>
-  </main>
-
-  <main id="view-results" hidden>
-    <div class="table-tools">
-      <label>Filter
-        <span class="search-box">
-          <input id="filter" type="search" placeholder="song, artist, date…">
-          <button id="filter-clear" type="button" class="clear" aria-label="Clear filter" title="Clear filter (Esc)" hidden>✕</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>karaoke-quest-pdx</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+    <script type="module" src="/results.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>karaoke-quest-pdx</h1>
+      <p>Can I sing it in Portland?</p>
+      <nav>
+        <a href="#" data-view="check">Check a song</a>
+        <a href="#results" data-view="results">Results</a>
+        <span class="usage hint">
+          <span
+            id="yt-usage"
+            title="YouTube searches made by this app since midnight Pacific, when YouTube's daily quota resets. Each search costs 100 of the 10,000 daily units. Google Cloud console has the official figure."
+          ></span>
+          <span
+            id="mb-usage"
+            title="MusicBrainz requests made by this app today (same day as YouTube's: since midnight Pacific). MusicBrainz has no daily limit, only about 1 request per second; rate-limited requests are retried after a pause."
+          ></span>
         </span>
-      </label>
-      <label class="check"><input id="latest" type="checkbox" checked> Latest check per song only</label>
-      <button id="reload" type="button">Reload</button>
-      <span id="count" class="hint" role="status"></span>
-    </div>
-    <div class="table-wrap">
-      <table id="results-table" class="results-table">
-        <thead></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </main>
-</body>
+      </nav>
+    </header>
+
+    <main id="view-check">
+      <section id="search">
+        <form id="search-form" autocomplete="off">
+          <label>Song title <input name="title" required placeholder="Jolene" /></label>
+          <label>Artist <span class="hint">(optional)</span> <input name="artist" placeholder="Dolly Parton" /></label>
+          <button type="submit">Search</button>
+        </form>
+      </section>
+
+      <section id="songs" hidden>
+        <h2>Which song do you mean?</h2>
+        <ol id="song-list" class="song-list"></ol>
+      </section>
+
+      <section id="results" hidden>
+        <div class="results-head">
+          <h2 id="results-title"></h2>
+          <p class="hint">
+            Tick the versions that are really this song. ★ marks your preferred one. Untouched cards keep the app's
+            guess. <em>Unavailable</em> means the service lists the song but you can't sing it yet.
+          </p>
+        </div>
+        <div id="cards" class="cards"></div>
+        <div class="actions">
+          <button id="save" type="button" disabled>Save</button>
+          <span id="save-msg" class="hint" role="status"></span>
+        </div>
+      </section>
+
+      <section id="summary" hidden>
+        <h2 id="summary-title"></h2>
+        <table id="summary-table"></table>
+        <p id="summary-file" class="hint"></p>
+        <button id="again" type="button">Check another song</button>
+        <a href="#results">See all results</a>
+      </section>
+    </main>
+
+    <main id="view-results" hidden>
+      <div class="table-tools">
+        <label
+          >Filter
+          <span class="search-box">
+            <input id="filter" type="search" placeholder="song, artist, date…" />
+            <button
+              id="filter-clear"
+              type="button"
+              class="clear"
+              aria-label="Clear filter"
+              title="Clear filter (Esc)"
+              hidden
+            >
+              ✕
+            </button>
+          </span>
+        </label>
+        <label class="check"><input id="latest" type="checkbox" checked /> Latest check per song only</label>
+        <button id="reload" type="button">Reload</button>
+        <span id="count" class="hint" role="status"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="results-table" class="results-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </main>
+  </body>
 </html>

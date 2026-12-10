@@ -28,7 +28,12 @@ export type UsageSummary = {
 
 /** The quota day a moment falls in: its date in Pacific time, YYYY-MM-DD. */
 export function quotaDay(at = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
 }
 
 /** Today's counts; counts from an earlier day read as empty (and complete: counting ran through midnight). */
@@ -42,7 +47,8 @@ export function readUsage(file = FILE, at = new Date()): Usage {
   } catch {
     return { day, since: at.toISOString(), apis: {} }; // missing or unreadable: counting starts now
   }
-  if (u.day === day && u.apis && typeof u.apis === "object") return { day, ...(u.since ? { since: u.since } : {}), apis: u.apis };
+  if (u.day === day && u.apis && typeof u.apis === "object")
+    return { day, ...(u.since ? { since: u.since } : {}), apis: u.apis };
   return { day, apis: {} };
 }
 

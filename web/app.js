@@ -14,17 +14,29 @@ let cards = new Map();
 
 // ---------- helpers ----------
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  return String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
 }
 function safeUrl(u) {
-  try { const p = new URL(u); return p.protocol === "https:" || p.protocol === "http:" ? p.href : ""; } catch { return ""; }
+  try {
+    const p = new URL(u);
+    return p.protocol === "https:" || p.protocol === "http:" ? p.href : "";
+  } catch {
+    return "";
+  }
 }
 function link(u, text) {
   const href = safeUrl(u);
   return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : "";
 }
-function day(iso) { return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); }
-function show(id, on = true) { $(id).hidden = !on; }
+function day(iso) {
+  return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+function show(id, on = true) {
+  $(id).hidden = !on;
+}
 async function getJson(url, opts) {
   const r = await fetch(url, opts);
   const data = await r.json().catch(() => ({}));
@@ -36,11 +48,16 @@ async function getJson(url, opts) {
 $("#search-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const text = (name) => { const v = fd.get(name); return typeof v === "string" ? v.trim() : ""; };
+  const text = (name) => {
+    const v = fd.get(name);
+    return typeof v === "string" ? v.trim() : "";
+  };
   input = { title: text("title"), artist: text("artist") };
   if (!input.title) return;
   stopCheck();
-  show("#results", false); show("#summary", false); show("#songs");
+  show("#results", false);
+  show("#summary", false);
+  show("#songs");
   const list = $("#song-list");
   list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
   try {
@@ -50,24 +67,36 @@ $("#search-form").addEventListener("submit", async (e) => {
       list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”${input.artist ? ` by “${esc(input.artist)}”` : ""}. Check the spelling, or try without the artist.</li>`;
       return;
     }
-    list.innerHTML = songs.map((s, i) => `
+    list.innerHTML = songs
+      .map(
+        (s, i) => `
       <li><button type="button" data-i="${i}">
         <strong>${esc(s.title)}</strong> — ${esc(s.artist)}
         <span class="hint">${esc((s.firstDate ?? "").slice(0, 4))}${s.recordings ? ` · ${s.recordings} recording${s.recordings === 1 ? "" : "s"}` : ""}</span>
         ${s.checkedAt ? `<span class="tag" title="Your earlier choices will be filled in">checked ${esc(day(s.checkedAt))}</span>` : ""}
-      </button></li>`).join("");
-    list.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => pickSong(songs[Number(b.dataset.i)])));
+      </button></li>`,
+      )
+      .join("");
+    list
+      .querySelectorAll("button")
+      .forEach((b) => b.addEventListener("click", () => pickSong(songs[Number(b.dataset.i)])));
   } catch (err) {
     list.innerHTML = `<li class="error">MusicBrainz lookup failed: ${esc(err.message)}</li>`;
   }
 });
 
 // ---------- step 2: check every service ----------
-function stopCheck() { if (source) { source.close(); source = null; } }
+function stopCheck() {
+  if (source) {
+    source.close();
+    source = null;
+  }
+}
 
 function pickSong(s) {
   song = s;
-  show("#songs", false); show("#results");
+  show("#songs", false);
+  show("#results");
   $("#results-title").textContent = `${s.title} — ${s.artist}`;
   $("#save").disabled = true;
   $("#save-msg").textContent = "Checking services…";
@@ -121,30 +150,32 @@ function statusOf(c) {
 }
 
 function renderCards() {
-  $("#cards").innerHTML = services.map((svc) => {
-    if (svc.sameAs) {
-      const src = services.find((x) => x.id === svc.sameAs);
-      const c = cards.get(svc.sameAs);
-      const st = c ? statusOf(c) : "error";
-      return `<article class="card derived">
+  $("#cards").innerHTML = services
+    .map((svc) => {
+      if (svc.sameAs) {
+        const src = services.find((x) => x.id === svc.sameAs);
+        const c = cards.get(svc.sameAs);
+        const st = c ? statusOf(c) : "error";
+        return `<article class="card derived">
         <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
         <p class="hint">Runs ${esc(src?.name ?? svc.sameAs)}'s catalog, so it follows ${esc(src?.name ?? svc.sameAs)}'s card.</p>
       </article>`;
-    }
-    const c = cards.get(svc.id);
-    const r = c.result;
-    const st = statusOf(c);
-    let body;
-    if (!r) body = `<p class="hint">Checking…</p>`;
-    else if (r.status === "error") body = `<p class="error">${esc(r.note || "Check failed.")}</p>`;
-    else if (!r.hits.length) body = `<p class="hint">Not found.</p>`;
-    else {
-      const shown = r.hits.slice(0, MAX_SHOWN);
-      const remembered = shown.some((h) => h.decision);
-      body = `<ul class="hits">${shown.map((h, i) => {
-        const on = c.accepted.includes(i);
-        const pref = c.accepted[0] === i;
-        return `<li class="${on ? "on" : ""}${h.unavailable ? " unavailable" : ""}">
+      }
+      const c = cards.get(svc.id);
+      const r = c.result;
+      const st = statusOf(c);
+      let body;
+      if (!r) body = `<p class="hint">Checking…</p>`;
+      else if (r.status === "error") body = `<p class="error">${esc(r.note || "Check failed.")}</p>`;
+      else if (!r.hits.length) body = `<p class="hint">Not found.</p>`;
+      else {
+        const shown = r.hits.slice(0, MAX_SHOWN);
+        const remembered = shown.some((h) => h.decision);
+        body = `<ul class="hits">${shown
+          .map((h, i) => {
+            const on = c.accepted.includes(i);
+            const pref = c.accepted[0] === i;
+            return `<li class="${on ? "on" : ""}${h.unavailable ? " unavailable" : ""}">
           <label><input type="checkbox" data-svc="${esc(svc.id)}" data-i="${i}" ${on ? "checked" : ""}>
             <span>${h.match === "yes" ? `<span class="likely" title="Likely match">●</span> ` : ""}${remembered && !h.decision ? `<span class="tag" title="Not there when you last saved this song">new</span> ` : ""}${esc(h.title)} <span class="hint">— ${esc(h.artist)}${h.detail ? ` · ${esc(h.detail)}` : ""}</span></span></label>
           <span class="hit-actions">
@@ -152,12 +183,13 @@ function renderCards() {
             ${link(h.url, "open")}
           </span>
         </li>`;
-      }).join("")}</ul>
+          })
+          .join("")}</ul>
       ${r.hits.length > shown.length ? `<p class="hint">${r.hits.length - shown.length} more not shown.</p>` : ""}
       <button type="button" class="none" data-svc="${esc(svc.id)}">None of these</button>`;
-    }
-    const last = r?.remembered;
-    return `<article class="card">
+      }
+      const last = r?.remembered;
+      return `<article class="card">
       <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
       ${last ? `<p class="hint remembered">Last saved ${esc(day(last.decidedAt))}: <span class="badge ${esc(last.status)}">${esc(last.status)}</span>${r.hits.some((h) => h.decision) ? " · your choices are filled in" : ""}</p>` : ""}
       ${body}
@@ -166,7 +198,8 @@ function renderCards() {
         ${svc.showOnly ? `<p class="hint">Only yes/no and the search link are saved for ${esc(svc.name)}, not these videos (YouTube's API rules).</p>` : ""}
       </footer>
     </article>`;
-  }).join("");
+    })
+    .join("");
 }
 
 $("#cards").addEventListener("change", (e) => {
@@ -201,7 +234,8 @@ function finalOf(c) {
   const [preferred, ...alternates] = c.accepted.map((i) => shown[i]);
   const status = statusOf(c);
   // An untouched card with nothing ticked: link the best guess, as the CLI does.
-  if (!c.accepted.length && (status === "maybe" || status === "unavailable")) return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
+  if (!c.accepted.length && (status === "maybe" || status === "unavailable"))
+    return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
   return { status, preferred, alternates, searchUrl: r.searchUrl, note: r.note };
 }
 
@@ -239,17 +273,20 @@ $("#save").addEventListener("click", async () => {
 });
 
 function showSummary(row, file) {
-  show("#results", false); show("#summary");
+  show("#results", false);
+  show("#summary");
   $("#summary-title").textContent = `${song.title} — ${song.artist}`;
-  $("#summary-table").innerHTML = services.map((svc) => {
-    const st = row[svc.id];
-    const alts = (row[`${svc.id}_alts`] || "").split(" ").filter(Boolean);
-    return `<tr>
+  $("#summary-table").innerHTML = services
+    .map((svc) => {
+      const st = row[svc.id];
+      const alts = (row[`${svc.id}_alts`] || "").split(" ").filter(Boolean);
+      return `<tr>
       <th>${esc(svc.name)}</th>
       <td><span class="badge ${esc(st)}">${esc(st)}</span></td>
       <td>${link(row[`${svc.id}_url`], svc.showOnly ? "search" : "link")}${alts.length ? ` <span class="hint">+ ${alts.map((u, i) => link(u, `alt ${i + 1}`)).join(" ")}</span>` : ""}</td>
     </tr>`;
-  }).join("");
+    })
+    .join("");
   $("#summary-file").textContent = `Saved a row to ${file}.`;
 }
 
@@ -265,7 +302,9 @@ async function loadUsage() {
   try {
     const { youtube: yt, musicbrainz: mb, since } = await getJson("/api/usage");
     // Counting started partway through today: say so rather than imply a full day.
-    const period = since ? `since ${new Date(since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "today";
+    const period = since
+      ? `since ${new Date(since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+      : "today";
     const y = $("#yt-usage");
     y.textContent = `YouTube ${period}: ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString()} / ${yt.limit.toLocaleString()} units`;
     y.classList.toggle("warn", yt.units >= yt.limit * 0.8);
@@ -279,7 +318,14 @@ async function loadUsage() {
 void loadUsage();
 
 // ---------- start ----------
-getJson("/api/services").then((s) => { services = s; }).catch((err) => {
-  $("#search").insertAdjacentHTML("beforeend", `<p class="error">Couldn't load the service list: ${esc(err.message)}</p>`);
-});
+getJson("/api/services")
+  .then((s) => {
+    services = s;
+  })
+  .catch((err) => {
+    $("#search").insertAdjacentHTML(
+      "beforeend",
+      `<p class="error">Couldn't load the service list: ${esc(err.message)}</p>`,
+    );
+  });
 $("#search-form input[name=title]").focus();

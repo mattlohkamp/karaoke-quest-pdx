@@ -59,5 +59,5 @@ export function rate(song: Song, title: string, artist: string): { match: Match;
 
 /** The longest word of the artist's name: a safe substring for artist-field searches. */
 export function artistKeyword(artist: string): string {
-  return coreArtist(artist).split(" ").sort((a, b) => b.length - a.length)[0] ?? "";
+  return coreArtist(artist).split(" ").toSorted((a, b) => b.length - a.length)[0] ?? "";
 }

@@ -12,13 +12,20 @@
     "start": "node --env-file-if-exists=.env src/cli.ts",
     "gui": "node --env-file-if-exists=.env src/server.ts",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "lint": "oxlint --type-aware",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
   },
   "dependencies": {
     "cheerio": "^1.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   }
 }

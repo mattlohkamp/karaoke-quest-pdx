@@ -26,7 +26,7 @@ function route() {
   $("#view-check").hidden = results;
   $("#view-results").hidden = !results;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("current", (a.dataset.view === "results") === results));
-  if (results) load();
+  if (results) void load();
 }
 window.addEventListener("hashchange", route);
 
@@ -73,7 +73,7 @@ function visibleRows() {
   }
   const isStatus = services.some((s) => s.id === sort.key);
   const val = (r) => (isStatus ? STATUS_RANK[r[sort.key] ?? ""] ?? 5 : String(r[sort.key] ?? "").toLowerCase());
-  return [...list].sort((a, b) => {
+  return list.toSorted((a, b) => {
     const x = val(a), y = val(b);
     return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || (b.checked_at ?? "").localeCompare(a.checked_at ?? "");
   });

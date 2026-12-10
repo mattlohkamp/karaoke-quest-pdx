@@ -20,6 +20,7 @@ import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import { buildRow, fillDerived, readResults, runCheck, writeCsv, type Final } from "./core/report.ts";
 import { usageSummary } from "./core/usage.ts";
+import { errorMessage } from "./core/errors.ts";
 import { applyMemory, JsonStore, LOCAL_USER, type SignOff } from "./core/store.ts";
 import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
 
@@ -53,25 +54,39 @@ async function readBody(req: IncomingMessage, limit = 1_000_000): Promise<string
   return body;
 }
 
+// Request bodies come from the page: check every field rather than trust a type.
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
+
 function parseSong(v: unknown): Song {
-  const s = v as Song;
-  if (!s || typeof s.title !== "string" || typeof s.artist !== "string" || !s.title) throw new Error("bad song");
-  return { title: s.title, artist: s.artist, mbid: typeof s.mbid === "string" ? s.mbid : undefined };
+  if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string" || !v.title) throw new Error("bad song");
+  return { title: v.title, artist: v.artist, mbid: optStr(v.mbid) };
+}
+
+/** A hit sent back by the page. match and score aren't saved, so they're not taken from it. */
+function parseHit(v: unknown): Hit | undefined {
+  if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string") return undefined;
+  return {
+    title: v.title,
+    artist: v.artist,
+    url: optStr(v.url),
+    detail: optStr(v.detail),
+    unavailable: v.unavailable === true ? true : undefined,
+    match: "yes",
+    score: 0,
+  };
 }
 
 const STATUSES: Status[] = ["yes", "maybe", "unavailable", "no", "error"];
 
-/** Only the fields the store needs, as strings: the body comes from the page. */
 function parseHits(v: unknown): Hit[] {
-  if (!Array.isArray(v)) return [];
-  return v.filter((h) => h && typeof h.title === "string" && typeof h.artist === "string").map((h) => ({
-    title: h.title,
-    artist: h.artist,
-    url: typeof h.url === "string" ? h.url : undefined,
-    detail: typeof h.detail === "string" ? h.detail : undefined,
-    match: "yes" as const,
-    score: 0,
-  }));
+  return Array.isArray(v) ? v.map(parseHit).filter((h): h is Hit => !!h) : [];
+}
+
+function parseStatus(v: unknown): Status | undefined {
+  return STATUSES.find((s) => s === v);
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -111,33 +126,37 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "POST" && path === "/api/save") {
-    const body = JSON.parse(await readBody(req));
+    const body: unknown = JSON.parse(await readBody(req));
+    if (!isRecord(body)) return json(res, 400, { error: "bad request" });
     const song = parseSong(body.song);
-    const input = { title: String(body.input?.title ?? ""), artist: String(body.input?.artist ?? "") };
+    const input = isRecord(body.input) ? body.input : {};
+    const finalsIn = isRecord(body.finals) ? body.finals : {};
+    const signOffsIn = isRecord(body.signOffs) ? body.signOffs : {};
     const finals = new Map<string, Final>();
     for (const s of SERVICES) {
       if (isDerived(s)) continue;
-      const f = body.finals?.[s.id] as Final | undefined;
-      if (!f || !STATUSES.includes(f.status)) return json(res, 400, { error: `missing result for ${s.name}` });
+      const f = finalsIn[s.id];
+      const status = isRecord(f) ? parseStatus(f.status) : undefined;
+      if (!isRecord(f) || !status) return json(res, 400, { error: `missing result for ${s.name}` });
       finals.set(s.id, {
-        status: f.status,
-        preferred: f.preferred,
-        alternates: Array.isArray(f.alternates) ? f.alternates : [],
-        searchUrl: f.searchUrl,
-        note: f.note,
+        status,
+        preferred: parseHit(f.preferred),
+        alternates: parseHits(f.alternates),
+        searchUrl: optStr(f.searchUrl),
+        note: optStr(f.note),
       });
     }
     fillDerived(SERVICES, finals);
-    const row = buildRow(SERVICES, input, song, finals);
+    const row = buildRow(SERVICES, { title: optStr(input.title) ?? "", artist: optStr(input.artist) ?? "" }, song, finals);
     const file = writeCsv(row);
     const signOffs: Record<string, SignOff> = {};
     for (const s of SERVICES) {
       if (isDerived(s)) continue; // follows its source
-      const so = body.signOffs?.[s.id];
+      const so = signOffsIn[s.id];
       signOffs[s.id] = {
         status: finals.get(s.id)!.status,
-        accepted: parseHits(so?.accepted),
-        rejected: parseHits(so?.rejected),
+        accepted: isRecord(so) ? parseHits(so.accepted) : [],
+        rejected: isRecord(so) ? parseHits(so.rejected) : [],
         showOnly: s.showOnly,
       };
     }
@@ -154,7 +173,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 const server = createServer((req, res) => {
   handle(req, res).catch((e) => {
     console.error(`${req.method} ${req.url}:`, e);
-    if (!res.headersSent) json(res, 500, { error: (e as Error).message });
+    if (!res.headersSent) json(res, 500, { error: errorMessage(e) });
     else res.end();
   });
 });

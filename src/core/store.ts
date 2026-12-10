@@ -51,6 +51,8 @@ export class JsonStore implements Store {
 
   private load(): StoreFile {
     if (!existsSync(this.file)) return { version: 1, users: {} };
+    // Our own file, written by save().
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return JSON.parse(readFileSync(this.file, "utf8")) as StoreFile;
   }
 
@@ -102,6 +104,6 @@ export function applyMemory(r: Result, mem: ServiceMemory | undefined): Remember
   if (!mem) return r;
   const hits = r.hits.map((h) => ({ ...h, decision: mem.hits[hitKey(h)] }));
   const rank = (h: Hit) => { const i = mem.order.indexOf(hitKey(h)); return i < 0 ? Infinity : i; };
-  const sorted = hits.map((h, i) => ({ h, i })).sort((a, b) => rank(a.h) - rank(b.h) || a.i - b.i).map((x) => x.h);
+  const sorted = hits.map((h, i) => ({ h, i })).toSorted((a, b) => rank(a.h) - rank(b.h) || a.i - b.i).map((x) => x.h);
   return { ...r, hits: sorted, remembered: { status: mem.status, decidedAt: mem.decidedAt } };
 }

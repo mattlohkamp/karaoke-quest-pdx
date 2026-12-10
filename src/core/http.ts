@@ -1,5 +1,6 @@
 // HTTP helpers: one User-Agent, timeouts, retry on rate limiting, and a per-API request count (core/usage.ts).
 
+import { errorMessage } from "./errors.ts";
 import { recordRequest } from "./usage.ts";
 
 // MusicBrainz asks for "AppName/version ( contact )"; the public repo is the contact (user, 2026-12-09).
@@ -17,8 +18,9 @@ export async function request(url: string, label: string, headers: Record<string
       });
     } catch (e) {
       recordRequest(label);
-      const cause = (e as Error & { cause?: Error }).cause?.message ?? (e as Error).message;
-      throw new Error(`${label}: ${cause}`);
+      // fetch's own message is just "fetch failed"; the reason (DNS, refused, timeout) is in its cause.
+      const cause = e instanceof Error && e.cause !== undefined ? errorMessage(e.cause) : errorMessage(e);
+      throw new Error(`${label}: ${cause}`, { cause: e });
     }
     const limited = res.status === 503 || res.status === 429;
     recordRequest(label, limited);
@@ -33,6 +35,8 @@ export async function request(url: string, label: string, headers: Record<string
 }
 
 export async function getJson<T>(url: string, label: string): Promise<T> {
+  // The caller names the shape it expects from that API; there's no checking it here.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return (await request(url, label, { Accept: "application/json" })).json() as Promise<T>;
 }
 

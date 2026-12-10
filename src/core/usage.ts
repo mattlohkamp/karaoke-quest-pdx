@@ -36,6 +36,8 @@ export function readUsage(file = FILE, at = new Date()): Usage {
   const day = quotaDay(at);
   let u: Usage;
   try {
+    // Our own file, written by recordRequest.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     u = JSON.parse(readFileSync(file, "utf8")) as Usage;
   } catch {
     return { day, since: at.toISOString(), apis: {} }; // missing or unreadable: counting starts now

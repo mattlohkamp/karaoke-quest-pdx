@@ -79,6 +79,6 @@ export function statusFromAccepted(accepted: Hit[]): Status {
 export function keepLikely(hits: Hit[], max = 15): Hit[] {
   return hits
     .filter((h) => h.match !== "no")
-    .sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable) || b.score - a.score)
+    .toSorted((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable) || b.score - a.score)
     .slice(0, max);
 }

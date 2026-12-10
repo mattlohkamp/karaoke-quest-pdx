@@ -9,6 +9,7 @@ import { relative } from "node:path";
 import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import { usageSummary } from "./core/usage.ts";
+import { errorMessage } from "./core/errors.ts";
 import { buildRow, fillDerived, runCheck, writeCsv, type Final } from "./core/report.ts";
 import { isDerived, statusFromAccepted, type Checker, type Hit, type Result, type Song } from "./core/types.ts";
 
@@ -134,5 +135,5 @@ async function main() {
 
 // Set exitCode instead of process.exit(): exiting while stdin closes crashes libuv on Windows.
 main()
-  .catch((e) => { console.error("Error:", (e as Error).message); process.exitCode = 1; })
+  .catch((e) => { console.error("Error:", errorMessage(e)); process.exitCode = 1; })
   .finally(() => rl.close());

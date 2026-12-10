@@ -36,7 +36,8 @@ async function getJson(url, opts) {
 $("#search-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  input = { title: String(fd.get("title")).trim(), artist: String(fd.get("artist")).trim() };
+  const text = (name) => { const v = fd.get(name); return typeof v === "string" ? v.trim() : ""; };
+  input = { title: text("title"), artist: text("artist") };
   if (!input.title) return;
   stopCheck();
   show("#results", false); show("#summary", false); show("#songs");
@@ -44,7 +45,7 @@ $("#search-form").addEventListener("submit", async (e) => {
   list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
   try {
     const songs = await getJson(`/api/songs?${new URLSearchParams(input)}`);
-    loadUsage();
+    void loadUsage();
     if (!songs.length) {
       list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”${input.artist ? ` by “${esc(input.artist)}”` : ""}. Check the spelling, or try without the artist.</li>`;
       return;
@@ -94,15 +95,15 @@ function pickSong(s) {
   });
   source.addEventListener("done", () => {
     stopCheck();
-    loadUsage();
+    void loadUsage();
     $("#save").disabled = false;
     $("#save-msg").textContent = "";
   });
-  source.onerror = () => {
+  source.addEventListener("error", () => {
     if (!source) return;
     stopCheck();
     $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
-  };
+  });
 }
 
 /**
@@ -275,7 +276,7 @@ async function loadUsage() {
     // not important enough to show an error
   }
 }
-loadUsage();
+void loadUsage();
 
 // ---------- start ----------
 getJson("/api/services").then((s) => { services = s; }).catch((err) => {

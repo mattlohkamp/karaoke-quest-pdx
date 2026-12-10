@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCsvObjects } from "./csv.ts";
+import { errorMessage } from "./errors.ts";
 import { isDerived, type Checker, type Hit, type Result, type Service, type Song, type Status } from "./types.ts";
 
 export const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
@@ -16,7 +17,7 @@ export async function runCheck(c: Checker, song: Song): Promise<Result> {
   try {
     return await c.check(song);
   } catch (e) {
-    return { serviceId: c.id, status: "error", hits: [], note: (e as Error).message };
+    return { serviceId: c.id, status: "error", hits: [], note: errorMessage(e) };
   }
 }
 
@@ -81,6 +82,6 @@ export function readResults(outDir = OUT_DIR): Record<string, string>[] {
   return readdirSync(outDir)
     .filter((f) => /^results.*\.csv$/.test(f))
     // results.csv is the original; results-<timestamp>.csv files were started later, in time order.
-    .sort((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
+    .toSorted((x, y) => Number(x !== "results.csv") - Number(y !== "results.csv") || x.localeCompare(y))
     .flatMap((f) => parseCsvObjects(readFileSync(join(outDir, f), "utf8")).map((r) => ({ ...r, file: f })));
 }

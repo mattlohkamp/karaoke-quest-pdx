@@ -45,7 +45,7 @@ export const youtube: Checker = {
     if (!key) return { serviceId: this.id, status: "error", hits: [], searchUrl, note: "YOUTUBE_API_KEY not set" };
     const params = new URLSearchParams({ part: "snippet", type: "video", maxResults: "15", q, key });
     const data = await getJson<{ items: Item[] }>(`https://www.googleapis.com/youtube/v3/search?${params}`, "YouTube");
-    const hits = toHits(song, data.items ?? []).filter((h) => h.match !== "no").sort((x, y) => y.score - x.score);
+    const hits = toHits(song, data.items ?? []).filter((h) => h.match !== "no").toSorted((x, y) => y.score - x.score);
     return { serviceId: this.id, status: hits.length ? "maybe" : "no", hits, searchUrl };
   },
 };

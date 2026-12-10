@@ -25,8 +25,10 @@ Open questions for the user:
 
 Next, in order:
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. Lint/format (Phase 0).
-3. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
+2. Lint/format (Phase 0): oxlint + oxfmt (user, 2026-12-09).
+3. Results: delete entries (user, 2026-12-09).
+4. Favorites and named playlists: star songs, add songs to playlists by name (user, 2026-12-09). Personal choices, so they belong in the store (PLAN: hosted service).
+5. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
 ## Phase 0: Setup
 - [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)
@@ -59,6 +61,9 @@ Next, in order:
 - [x] GUI: streamed results with accept/reject, final summary
 - [x] GUI: results table from the saved CSVs, sort and filter
 - [~] Store confirmations (built: JSON store, GUI fills in earlier choices; not yet tried in a browser)
+- [ ] Results: delete entries
+- [ ] Favorite songs
+- [ ] Named playlists
 - [x] Tests with fixtures (handwritten, small; no live calls)
 
 ## Phase 2: A list

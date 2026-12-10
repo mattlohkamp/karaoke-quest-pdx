@@ -29,7 +29,7 @@ export function parseSearch(html: string): KfRow[] {
       return;
     }
     let title = "", artist = "", url = "";
-    $(el).find("a[href*='/karaoke/']").each((_, a) => {
+    $(el).find("a[href*='/karaoke/']").each((_i, a) => {
       const href = $(a).attr("href") ?? "";
       const text = $(a).text().trim();
       if (!text) return;

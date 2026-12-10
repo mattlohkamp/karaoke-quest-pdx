@@ -38,7 +38,7 @@ export function groupRecordings(recordings: Recording[]): Song[] {
     // Prefer a plain title over one with "(…)" decorations.
     if (!r.disambiguation && /[([]/.test(g.title) && !/[([]/.test(r.title)) g.title = r.title;
   }
-  return [...groups.values()].sort(
+  return [...groups.values()].toSorted(
     (a, b) => (b.recordings ?? 0) - (a.recordings ?? 0) || (a.firstDate ?? "").localeCompare(b.firstDate ?? ""),
   );
 }

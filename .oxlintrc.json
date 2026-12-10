@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    // Small helpers sit next to the code that uses them on purpose.
+    "unicorn/consistent-function-scoping": "off"
+  },
+  "overrides": [
+    {
+      // node:test's test() returns a promise the runner tracks; awaiting it isn't needed.
+      "files": ["test/**"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    }
+  ],
+  "ignorePatterns": ["spike/**", "out/**"]
+}

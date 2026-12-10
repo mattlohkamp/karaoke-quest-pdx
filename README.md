@@ -17,7 +17,7 @@ Search for a song, confirm which one you mean, and see whether you can sing it a
 
 Needs Node 23.6+. Run `npm install` once.
 
-**In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). Then:
+**In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). It restarts itself when the code in `src/` changes, so a page refresh always shows the latest version. Then:
 
 1. On **Add song**, type a title, and the artist if you know it.
 2. Pick the right song from the MusicBrainz matches.

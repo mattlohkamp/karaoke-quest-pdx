@@ -1,6 +1,7 @@
 // GUI back end: a local web server (localhost only) for the page in web/.
 //   npm run gui                 start it and open the page in your default browser
 //   npm run gui -- --no-open    start it without opening a browser
+// npm run gui watches src/ and restarts the server when a file changes; the browser opens only on the first start.
 // API:
 //   GET  /api/services                         service list, in column order
 //   GET  /api/songs?title=&artist=             MusicBrainz candidates (checkedAt: when the user last saved that song)
@@ -30,6 +31,7 @@ import {
   buildRow,
   deleteResults,
   fillDerived,
+  OUT_DIR,
   readResults,
   runCheck,
   writeCsv,
@@ -37,6 +39,7 @@ import {
   type Final,
 } from "./core/report.ts";
 import { usageSummary } from "./core/usage.ts";
+import { firstStart } from "./core/launch.ts";
 import { errorMessage } from "./core/errors.ts";
 import { applyMemory, cleanName, JsonStore, LOCAL_USER, songKey, type SignOff } from "./core/store.ts";
 import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
@@ -284,7 +287,7 @@ const server = createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}/`;
   console.log(`karaoke-quest-pdx running at ${link}  (Ctrl+C to stop)`);
-  if (!process.argv.includes("--no-open")) openBrowser(link);
+  if (!process.argv.includes("--no-open") && firstStart(join(OUT_DIR, ".gui-launch"), process.ppid)) openBrowser(link);
 });
 server.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE")

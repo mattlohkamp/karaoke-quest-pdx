@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildRow, deleteResults, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
 import { parseCsv } from "../src/core/csv.ts";
+import { firstStart } from "../src/core/launch.ts";
 import { quotaDay, readUsage, recordRequest, usageSummary } from "../src/core/usage.ts";
 import type { Hit, Service } from "../src/core/types.ts";
 
@@ -156,6 +157,19 @@ test("usage: counts per API per Pacific day, rate-limited separately, resets on 
     recordRequest("YouTube", false, fresh, late);
     assert.equal(usageSummary(fresh, late).since, late.toISOString());
     assert.equal(usageSummary(fresh, next).since, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("firstStart: true once per launch id, false on restarts, true again for a new launch", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kqp-test-"));
+  try {
+    const marker = join(dir, "sub", ".gui-launch");
+    assert.equal(firstStart(marker, 100), true);
+    assert.equal(firstStart(marker, 100), false);
+    assert.equal(firstStart(marker, 100), false);
+    assert.equal(firstStart(marker, 200), true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

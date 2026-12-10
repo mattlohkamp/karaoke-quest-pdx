@@ -21,14 +21,12 @@ Start a session by double-clicking `start-claude.bat` (git pull, claude update, 
 Setup that's done: GitHub repo `mattlohkamp/karaoke-quest-pdx` (pushes go through the Bitwarden SSH agent and may ask for approval); Google Cloud project `karaoke-quest-pdx` with a YouTube Data API v3 key in the local `.env` (git-ignored; on another PC, make a key the same way or copy `.env` over).
 
 Open questions for the user:
-- **User-Agent contact:** MusicBrainz asks for `AppName/version ( contact )`; ours is `karaoke-quest-pdx/0.1`. Adding the GitHub repo URL would satisfy it, but the header goes to every service. Undecided.
 - **Exact YouTube quota from Google:** needs a service account (API keys can't read Cloud Monitoring). The user decided 2026-12-09 it's too complicated for now; local counter + console is enough. Revisit for a hosted version.
 
 Next, in order:
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. Open questions above (User-Agent contact; Baby Ketten one column or two).
-3. Lint/format (Phase 0).
-4. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
+2. Lint/format (Phase 0).
+3. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
 ## Phase 0: Setup
 - [x] Spike: one song, MusicBrainz → Voicebox → CSV (since replaced by `src/`)

@@ -102,7 +102,7 @@ button[type=submit], #save, #again { background: var(--accent); color: var(--acc
 .badge { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; }
 .badge.yes { color: var(--yes); }
 .badge.maybe { color: var(--maybe); }
-.badge.unavailable { color: var(--unavailable); border-style: dotted; }
+.badge.unavailable { color: var(--unavailable); }
 .badge.no { color: var(--no); }
 .badge.error { color: var(--error); }
 .badge.checking { color: var(--muted); border-style: dashed; }

@@ -2,7 +2,8 @@
 
 import { recordRequest } from "./usage.ts";
 
-export const USER_AGENT = "karaoke-quest-pdx/0.1";
+// MusicBrainz asks for "AppName/version ( contact )"; the public repo is the contact (user, 2026-12-09).
+export const USER_AGENT = "karaoke-quest-pdx/0.1 ( https://github.com/mattlohkamp/karaoke-quest-pdx )";
 const TIMEOUT_MS = 15_000;
 
 /** Errors carry only the host, never the full URL (which may hold an API key). */

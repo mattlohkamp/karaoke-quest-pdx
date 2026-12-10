@@ -10,17 +10,13 @@ import { isDerived, keepLikely, statusFromAccepted, statusFromHits } from "../sr
 
 const song = { title: "Dancing in the Dark", artist: "Bruce Springsteen" };
 
-test("Baby Ketten: merges main room and private rooms, builds per-song links", () => {
+test("Baby Ketten: rates private-room rows, drops duplicates, builds per-song links", () => {
   const row = { artist: "springsteen, bruce", title: "dancing in the dark", brand: "" };
-  const hits = bkk.toHits(song, [
-    { row, book: "public" },
-    { row, book: "private" },
-    { row: { artist: "big daddy", title: "dancing in the dark", brand: "" }, book: "private" },
-  ]);
+  const hits = bkk.toHits(song, [row, { ...row }, { artist: "big daddy", title: "dancing in the dark", brand: "" }]);
   assert.equal(hits.length, 2);
   const s = hits.find((h) => h.artist === "springsteen, bruce")!;
   assert.equal(s.match, "yes");
-  assert.equal(s.detail, "main room + private rooms");
+  assert.equal(s.detail, undefined);
   assert.equal(s.url, "https://book.babyketten.com/info.html?artist=springsteen%2C+bruce&title=dancing+in+the+dark");
   assert.equal(hits.find((h) => h.artist === "big daddy")!.match, "no");
 });

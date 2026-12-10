@@ -26,7 +26,7 @@ Phase 1 handles one song at a time. Phase 2 handles a list and shows a table: on
 
 | Service | Kind | Notes to investigate |
 |---|---|---|
-| Baby Ketten Klub | Portland venue: main room + private rooms | **Investigated 2026-12-09.** Public JSON API, no browser needed. Two songbooks: `public` and `private`. See *Lessons*. |
+| Baby Ketten Klub | Portland venue: main room + private rooms | **Investigated 2026-12-09.** Public JSON API, no browser needed. Two songbooks: `public` and `private`; we check `private` only (see *Decisions*). See *Lessons*. |
 | Punchbowl Social | Venue chain (Portland location) | **Investigated 2026-12-09.** Same platform as Voicebox (pbs-karaoke.com), different org id. See *Lessons*. Per-location catalog vs chain-wide still unknown. |
 | Voicebox Lounge | Portland venue, private rooms | **Investigated 2026-12-09.** Public JSON API (vbsongs.com), no browser needed. Song IDs give per-song links. See *Lessons*. |
 | KaraFun | Online catalog and app | **Investigated 2026-12-09.** Server-rendered HTML search, parse with plain HTTP; no browser needed. Stable per-song URLs. See *Lessons*. |
@@ -62,7 +62,6 @@ GUI (browser) ⇄ local Node server
 
 ## Open decisions
 
-- **Services with more than one songbook** (e.g. Baby Ketten public vs private rooms). One column with per-songbook detail, or one column per songbook? Leaning: one column, status = best of the two, detail shows which songbook(s) have it.
 
 ## Phases
 
@@ -115,6 +114,8 @@ Not being built now, but avoid choices that block it:
 - **2026-12-09: GUI is plain HTML/JS, no framework.** `src/server.ts` (node:http, localhost only, no dependencies) serves `web/` and a small JSON API; service results stream to the page as Server-Sent Events. Keeps the no-build-step setup. Saving logic (`src/core/report.ts`) is shared with the CLI. Revisit if the Phase 2 table gets complicated.
 - **2026-12-09: YouTube stores no API data, so nothing ever needs refreshing.** The required part of a result is whether a service has the song. Links and a preferred version are nice to have. For YouTube, the list of videos is shown live so the user can confirm a match, but what's saved is only the verdict (`yes`/`no`) and our own search link (`youtube.com/results?search_query=...`); never video ids, links or titles (see Lessons → YouTube: caching rule). In code: `showOnly: true` on the checker. Preferred version + fallbacks stays for the other services; a name the user types themselves would also be fine to store.
 - **2026-12-09: No headless browser needed so far.** All four non-YouTube services answer plain HTTP (three JSON APIs, KaraFun HTML). Keep Playwright out of Phase 0 setup; add it only if a service later needs it.
+- **2026-12-09: Private rooms only, for now.** The app is about private-room karaoke. Baby Ketten checks only its `private` songbook (no main room). Public karaoke venues (e.g. Alibi) may come later; then decide how to show a venue with both kinds (one column or two).
+- **2026-12-09: User-Agent names the public GitHub repo as contact** (`karaoke-quest-pdx/0.1 ( https://github.com/mattlohkamp/karaoke-quest-pdx )`), as MusicBrainz asks. Sent to every service; it's a project URL, not personal details.
 - **2026-12-09: Store is a JSON file behind an interface.** `out/store.json`, via `Store` in `src/core/store.ts` (only the server touches it). No dependencies, readable by eye; swap in SQLite or a hosted database behind the same interface when it outgrows a file. Keyed by user (`local` for now), then song (normalized artist + full title, so a different MusicBrainz recording of the same song still matches), then service. Holds personal choices only: per hit (its URL, else normalized title/artist/detail) accepted or rejected, the accepted order (preferred first), the final status. The CSV stays the readable log of every save; the store is what the GUI reads back. Saving counts as sign-off: ticked hits are accepted and the other shown hits rejected, except on a card left untouched with nothing ticked (the app's guess, not a decision).
 - **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see *Future direction*.
 - **2026-12-09: Scraping is expected.** Plan for a headless browser. Starting suggestion: TypeScript/Node + Playwright or Puppeteer. Not a hard rule.
@@ -196,7 +197,7 @@ _Record anything non-obvious here: service quirks, dead ends, things that broke.
   - **One song = many recordings.** Springsteen's song comes back as hundreds of recordings (mostly live). Group by core title + primary artist (first `artist-credit` name, so "Bruce Springsteen & The E Street Band" merges with "Bruce Springsteen") and rank groups by recording count. That gives a clean pick list: title-only "dancing in the dark" → Springsteen, 4Tune 500, Sinatra, Garner, Bennett…
   - The spike's `mbid` is the group's earliest recording, which can be an odd one (e.g. the 1984 *extended remix*). For a real canonical id, look at MusicBrainz **works** or **release groups** later.
   - **MusicBrainz rate limit:** back-to-back runs got `503`. Retry with backoff (honor `Retry-After`) and keep ≥1 s between requests.
-  - **MusicBrainz access (2026-12-09):** no API key or account needed to search or read; auth is only for editing/submitting. No daily quota, just ~1 request/s per IP. They ask for a User-Agent of the form `AppName/version ( contact-url-or-email )`; ours is currently `karaoke-quest-pdx/0.1` with no contact. The usage counter shows how many MusicBrainz requests were rate-limited.
+  - **MusicBrainz access (2026-12-09):** no API key or account needed to search or read; auth is only for editing/submitting. No daily quota, just ~1 request/s per IP. They ask for a User-Agent of the form `AppName/version ( contact-url-or-email )`; ours names the GitHub repo (see *Decisions*). The usage counter shows how many MusicBrainz requests were rate-limited.
   - **Voicebox:** combined `"<artist> <title>"` query → exact hit (Springsteen → song 2012). When the combined query finds nothing (Sinatra), fall back to title only and let scoring show there's no artist match. Voicebox has no Sinatra or Esquivel version; the spike correctly reported `no`.
   - **Windows + Node quirk:** calling `process.exit()` while readline still holds stdin crashes libuv (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`). Set `process.exitCode` and close readline instead.
   - **Piped input:** `readline/promises` `question()` drops lines that arrive before it's called. Read lines through the async iterator instead; then both a terminal and piped answers work.

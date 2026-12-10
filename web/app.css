@@ -905,3 +905,14 @@ footer.credits p {
 footer.credits a {
   color: inherit;
 }
+
+/* The search, locked while a song or an import is being reviewed (Done unlocks it) */
+#search-form.locked {
+  opacity: 0.45;
+}
+#search-form.locked * {
+  cursor: not-allowed;
+}
+#results .title-row #check-done {
+  margin-left: auto;
+}

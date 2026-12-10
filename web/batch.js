@@ -256,6 +256,10 @@ let rows = []; // { line, song, check, state, statuses?, note? }
 export function batchRunning() {
   return running;
 }
+/** An import on screen (running, or finished and not yet closed with Done). */
+export function importOpen() {
+  return !$("#batch").hidden;
+}
 
 const STATE_LABEL = {
   waiting: "waiting",
@@ -283,10 +287,9 @@ function render() {
           })
           .join("");
         const state = `<span class="batch-state ${esc(r.state)}">${esc(STATE_LABEL[r.state] ?? r.state)}</span>${r.note ? ` <span class="hint">${esc(r.note)}</span>` : ""}`;
-        const alone =
-          r.state === "waiting" || r.state === "checking"
-            ? ""
-            : ` <button type="button" class="link-button" data-alone="${i}" title="Search this line on its own, to look at the versions or pick a different song">check on its own</button>`;
+        const alone = running // only once the whole list is done: it closes the import
+          ? ""
+          : ` <button type="button" class="link-button" data-alone="${i}" title="Search this line on its own, to look at the versions or pick a different song">check on its own</button>`;
         return `<tr><td>${esc(r.song.title)} <span class="hint">— ${esc(r.song.artist)}</span></td>${cells}<td class="nowrap">${state}${alone}</td></tr>`;
       })
       .join("")}</tbody>`
@@ -389,6 +392,7 @@ async function run(picked, listName) {
     stopStream = null;
     $("#batch-stop").hidden = true;
     $("#batch-close").hidden = false;
+    render(); // now with "check on its own" links
   }
 }
 
@@ -397,14 +401,18 @@ $("#batch-stop").addEventListener("click", () => {
   stopStream?.();
   say("Stopping…");
 });
-$("#batch-close").addEventListener("click", () => {
+function closeImport() {
   $("#batch").hidden = true;
   rows = [];
   render();
-});
+  window.dispatchEvent(new Event("kq:batch-done")); // app.js unlocks the search
+}
+$("#batch-close").addEventListener("click", closeImport);
 $("#batch-table").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-alone]");
   if (!b) return;
+  const line = rows[Number(b.dataset.alone)].line;
+  closeImport();
   // Hand the line to the one-song search (app.js).
-  window.dispatchEvent(new CustomEvent("kq:search", { detail: rows[Number(b.dataset.alone)].line }));
+  window.dispatchEvent(new CustomEvent("kq:search", { detail: line }));
 });

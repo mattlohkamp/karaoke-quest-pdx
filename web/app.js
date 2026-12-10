@@ -5,7 +5,7 @@
 import { mountListPicker, post } from "/listpicker.js";
 import { LIST_PLUS, STAR, STAR_FILLED } from "/icons.js";
 import { MAX_SHOWN, applyResult, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
-import { batchRunning } from "/batch.js";
+import { batchRunning, importOpen } from "/batch.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -100,6 +100,8 @@ function pickSong(s) {
   song = s;
   show("#songs", false);
   show("#results");
+  lockSearch(true);
+  $("#check-done").disabled = true; // until every service has answered and it's saved
   $("#results-title").textContent = `${s.title} — ${s.artist}`;
   $("#save-msg").textContent = "Checking services…";
   saved = null;
@@ -119,12 +121,14 @@ function pickSong(s) {
     },
     onDone() {
       stopStream = null;
+      $("#check-done").disabled = false;
       void loadUsage();
       // Every search is recorded, even when no venue has the song.
       void save();
     },
     onError() {
       stopStream = null;
+      $("#check-done").disabled = false;
       $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
     },
   });
@@ -324,6 +328,33 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#check-pop").hidden) closeSongPop();
 });
 
+// ---------- reviewing: the search is locked until Done ----------
+/** Lock (or unlock) the search while a song or an import is on screen; Done unlocks it. */
+function lockSearch(on, { clear = false } = {}) {
+  const f = $("#search-form");
+  f.classList.toggle("locked", on);
+  for (const el of f.elements) el.disabled = on;
+  f.title = on ? "Press Done to search again" : "";
+  if (!on && clear) {
+    q().value = "";
+    syncClear();
+    q().focus();
+  }
+}
+/** A tick change waiting to be saved: save it now. */
+function flushSave() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  void save();
+}
+$("#check-done").addEventListener("click", () => {
+  flushSave();
+  closeSongPop();
+  show("#results", false);
+  lockSearch(false, { clear: true });
+});
+
 // ---------- the search box's ✕ (and Esc) ----------
 const q = () => $("#search-form input[name=q]");
 function syncClear() {
@@ -369,10 +400,13 @@ window.addEventListener("kq:batch", () => {
   stopCheck();
   show("#songs", false);
   show("#results", false);
+  lockSearch(true);
 });
+window.addEventListener("kq:batch-done", () => lockSearch(false, { clear: true }));
 window.addEventListener("kq:usage", () => void loadUsage());
 // "check on its own" on an imported line: the normal search, to pick a different song
 window.addEventListener("kq:search", (e) => {
+  lockSearch(false);
   $("#search-form input[name=q]").value = e.detail;
   syncClear();
   $("#search-form").requestSubmit();
@@ -385,7 +419,8 @@ window.addEventListener("recheck", (e) => {
     // back to Look up song
     history.pushState(null, "", "/look-up-song");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    if (batchRunning()) return; // one check at a time
+    if (importOpen()) return; // the import on screen has to be finished (Done) first
+    flushSave();
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     syncClear();

@@ -38,10 +38,15 @@
 * {
   box-sizing: border-box;
 }
+/* At least a screen tall, with the footer at the bottom of the screen on short pages and after the content on
+   long ones. */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 /* Room for the scrollbar on every view, so the header doesn't shift when one view scrolls and the other doesn't. */
 html {
@@ -50,9 +55,13 @@ html {
 header,
 main,
 footer.credits {
+  width: 100%; /* a flex item: fill up to max-width, centered by the auto margins */
   max-width: 1100px;
   margin: 0 auto;
   padding: 0 1.25rem;
+}
+body > main {
+  margin-bottom: 3rem; /* the gap above the footer when the page is long */
 }
 body > header {
   padding-top: 1.5rem;
@@ -881,7 +890,7 @@ main#view-list {
 
 /* Credits, at the bottom of every view (same width as the header) */
 footer.credits {
-  margin-top: 3rem;
+  margin-top: auto; /* pushes it to the bottom of the screen on a short page */
   padding-top: 0.75rem;
   padding-bottom: 1.5rem;
   border-top: 1px solid var(--line);

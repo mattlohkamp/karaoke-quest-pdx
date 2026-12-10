@@ -1,6 +1,6 @@
 // Text normalization and matching of service entries against a song.
 
-import type { Match, Song } from "./types.ts";
+import type { Hit, Match, Song } from "./types.ts";
 
 /** Lowercase, strip accents and punctuation, "&" → "and", drop a leading "the". */
 export function norm(s: string): string {
@@ -56,7 +56,12 @@ export function rate(song: Song, title: string, artist: string): { match: Match;
   const titleExact = t === w && t.length > 0;
   const titleLoose =
     !titleExact && Math.min(t.length, w.length) >= 3 && (` ${t} `.includes(` ${w} `) || ` ${w} `.includes(` ${t} `));
-  const a = artistStrength(artist, song.artist);
+  // Soundtracks: venues credit the film ("The Little Mermaid (1989 film)", "disney (little mermaid)") where
+  // MusicBrainz credits the singer (Pat Carroll). The song's album standing in for its artist counts the same.
+  // The album's name anywhere in the venue's artist text, parentheses included ("disney (little mermaid)").
+  const al = song.album ? coreArtist(song.album) : "";
+  const album = al.length >= 4 && ` ${norm(artist)} `.includes(` ${al} `) ? 1 : 0;
+  const a = Math.max(artistStrength(artist, song.artist), album);
   // +1 when the full title matches too, so "Valerie" outranks "Valerie (Live BBC Radio 1)".
   const fullTitle = norm(title) === norm(song.title) ? 1 : 0;
   const score = (titleExact ? 4 : titleLoose ? 2 : 0) + a + fullTitle;
@@ -71,4 +76,25 @@ export function artistKeyword(artist: string): string {
       .split(" ")
       .toSorted((a, b) => b.length - a.length)[0] ?? ""
   );
+}
+
+/**
+ * When nothing at a venue matches the song's artist (or album), its entries with exactly the song's title, as
+ * "maybe" marked "other artist": a famous song is often listed under someone else (a film, a cast, a cover) and the
+ * user decides. Only when there's no proper match, so a venue that has the right artist's version shows just that.
+ */
+export function otherArtists(song: Song, rated: Hit[], max = 15): Hit[] {
+  const want = coreTitle(song.title);
+  const seen = new Set<string>();
+  return rated
+    .filter((h) => want && coreTitle(h.title) === want)
+    .filter((h) => {
+      const k = `${norm(h.artist)}|${norm(h.title)}|${h.detail ?? ""}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((h) => ({ ...h, match: "maybe" as const, detail: h.detail ? `${h.detail} · other artist` : "other artist" }))
+    .toSorted((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable) || b.score - a.score)
+    .slice(0, max);
 }

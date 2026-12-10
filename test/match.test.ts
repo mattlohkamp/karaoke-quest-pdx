@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { artistStrength, coreArtist, coreTitle, flipArtist, norm, rate } from "../src/core/match.ts";
+import { artistStrength, coreArtist, coreTitle, flipArtist, norm, rate, otherArtists } from "../src/core/match.ts";
 
 const springsteen = { title: "Dancing in the Dark", artist: "Bruce Springsteen" };
 
@@ -58,4 +58,30 @@ test("rate: plain title outranks a parenthetical version", () => {
   const plain = rate(valerie, "Valerie", "Amy Winehouse").score;
   const live = rate(valerie, "Valerie (Live BBC Radio 1 in Lounge)", "Amy Winehouse").score;
   assert.ok(plain > live);
+});
+
+test("rate: a venue crediting the song's album (a film) counts like the artist", () => {
+  const song = { title: "Poor Unfortunate Souls", artist: "Pat Carroll", album: "The Little Mermaid" };
+  assert.equal(rate(song, "Poor Unfortunate Souls", "The Little Mermaid (1989 film)").match, "yes");
+  assert.equal(rate(song, "poor unfortunate souls", "disney (little mermaid)").match, "yes");
+  assert.equal(
+    rate({ ...song, album: undefined }, "Poor Unfortunate Souls", "The Little Mermaid (1989 film)").match,
+    "no",
+  );
+  // a short album name can't stand in for the artist by accident
+  assert.equal(rate({ title: "Hello", artist: "Adele", album: "25" }, "Hello", "Blink-25").match, "no");
+});
+
+test("otherArtists: exact-title entries by someone else, as maybe 'other artist'; other titles dropped", () => {
+  const song = { title: "Poor Unfortunate Souls", artist: "Pat Carroll" };
+  const h = (title: string, artist: string) => ({ title, artist, ...rate(song, title, artist) });
+  const out = otherArtists(song, [
+    h("Poor Unfortunate Souls", "The Little Mermaid (musical)"),
+    h("Pobres almas en desgracia", "The Little Mermaid (2023 film)"),
+    h("Poor Unfortunate Souls", "The Little Mermaid (musical)"),
+  ]);
+  assert.deepEqual(
+    out.map((x: { title: string; match: string; detail?: string }) => [x.title, x.match, x.detail]),
+    [["Poor Unfortunate Souls", "maybe", "other artist"]],
+  );
 });

@@ -3,7 +3,7 @@
 // See PLAN.md Lessons → Baby Ketten Klub.
 
 import { getJson } from "../core/http.ts";
-import { artistKeyword, norm, rate, searchTitle } from "../core/match.ts";
+import { artistKeyword, norm, otherArtists, rate, searchTitle } from "../core/match.ts";
 import { keepLikely, statusFromHits, type Checker, type Hit, type Song } from "../core/types.ts";
 
 export type BkkRow = { artist: string; title: string; brand: string };
@@ -38,8 +38,10 @@ export const babyKetten: Checker = {
     // Title spelled differently? Search by artist and match titles on our side.
     if (hits.length === 0 && song.artist) {
       const key = artistKeyword(song.artist);
-      if (key.length >= 3) hits = keepLikely(toHits(song, [...rows, ...(await search(key, "artist"))]));
+      if (key.length >= 3) rows.push(...(await search(key, "artist")));
+      hits = keepLikely(toHits(song, rows));
     }
+    if (hits.length === 0) hits = otherArtists(song, toHits(song, rows));
     return {
       serviceId: this.id,
       status: statusFromHits(hits),

@@ -3,7 +3,7 @@
 // See PLAN.md Lessons → Voicebox + Punchbowl share one songbook platform.
 
 import { getJson } from "../core/http.ts";
-import { rate, searchTitle } from "../core/match.ts";
+import { otherArtists, rate, searchTitle } from "../core/match.ts";
 import { keepLikely, statusFromHits, type Checker, type Hit, type Song } from "../core/types.ts";
 
 export type VbSong = { id: number; title: string; artist: string; streaming?: boolean };
@@ -32,11 +32,14 @@ export function vbsongs(cfg: VbConfig): Checker {
       const title = searchTitle(song.title);
       // Combined artist + title is precise; fall back to title alone.
       let query = `${song.artist} ${title}`.trim();
-      let hits = keepLikely(toHits(song, await search(query), cfg.host));
+      const rated = toHits(song, await search(query), cfg.host);
+      let hits = keepLikely(rated);
       if (hits.length === 0) {
         query = title;
-        hits = keepLikely(toHits(song, await search(query), cfg.host));
+        rated.push(...toHits(song, await search(query), cfg.host));
+        hits = keepLikely(rated);
       }
+      if (hits.length === 0) hits = otherArtists(song, rated);
       return {
         serviceId: cfg.id,
         status: statusFromHits(hits),

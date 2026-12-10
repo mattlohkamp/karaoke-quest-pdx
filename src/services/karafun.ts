@@ -3,7 +3,7 @@
 
 import * as cheerio from "cheerio";
 import { getText } from "../core/http.ts";
-import { rate, searchTitle } from "../core/match.ts";
+import { rate, searchTitle, otherArtists } from "../core/match.ts";
 import { keepLikely, statusFromHits, type Checker, type Hit, type Song } from "../core/types.ts";
 
 /** `url` is missing for a "Not yet available" song: KaraFun lists it as a suggestion with no song page. */
@@ -63,11 +63,14 @@ export const karafun: Checker = {
   async check(song) {
     const title = searchTitle(song.title);
     let query = `${song.artist} ${title}`.trim();
-    let hits = keepLikely(toHits(song, parseSearch(await getText(searchUrl(query), "KaraFun"))));
+    const rated = toHits(song, parseSearch(await getText(searchUrl(query), "KaraFun")));
+    let hits = keepLikely(rated);
     if (hits.length === 0) {
       query = title;
-      hits = keepLikely(toHits(song, parseSearch(await getText(searchUrl(query), "KaraFun"))));
+      rated.push(...toHits(song, parseSearch(await getText(searchUrl(query), "KaraFun"))));
+      hits = keepLikely(rated);
     }
+    if (hits.length === 0) hits = otherArtists(song, rated);
     return { serviceId: this.id, status: statusFromHits(hits), hits, searchUrl: searchUrl(query) };
   },
 };

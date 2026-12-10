@@ -21,6 +21,7 @@
 //                                              remove those rows; a song with no checks left is forgotten too
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
 
+import "./core/env.ts"; // first: .env before anything reads process.env
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

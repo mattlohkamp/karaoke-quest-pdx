@@ -4,7 +4,8 @@
 // npm run gui watches src/ and restarts the server when a file changes; the browser opens only on the first start.
 // API:
 //   GET  /api/services                         service list, in column order
-//   GET  /api/songs?title=&artist=             MusicBrainz candidates (checkedAt: when the user last saved that song)
+//   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
+//                                              (checkedAt: when the user last saved that song)
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
 //   POST /api/save  { input, song, finals, signOffs }
@@ -25,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { resolveSong } from "./resolve/musicbrainz.ts";
+import { resolveLine } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import {
   buildRow,
@@ -143,10 +144,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method === "GET" && path === "/api/songs") {
-    const title = url.searchParams.get("title")?.trim() ?? "";
-    const artist = url.searchParams.get("artist")?.trim() ?? "";
-    if (!title) return json(res, 400, { error: "title is required" });
-    const songs = await resolveSong(title, artist);
+    const q = url.searchParams.get("q")?.trim() ?? "";
+    if (!q) return json(res, 400, { error: "q is required" });
+    const songs = await resolveLine(q);
     return json(
       res,
       200,

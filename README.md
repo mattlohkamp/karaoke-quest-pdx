@@ -19,7 +19,7 @@ Needs Node 23.6+. Run `npm install` once.
 
 **In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). It restarts itself when the code in `src/` changes, so a page refresh always shows the latest version. Then:
 
-1. On **Add song**, type a title, and the artist if you know it.
+1. On **Add song**, type the title, and the artist if you know it, in one box, in any order: `jolene dolly parton`, `springsteen dancing in the dark`. A bare title works too, but with the artist the right song comes first.
 2. Pick the right song from the MusicBrainz matches.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
 4. Save.

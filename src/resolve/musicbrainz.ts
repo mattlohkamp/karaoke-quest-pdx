@@ -1,8 +1,9 @@
-// Resolve title + artist to candidate songs via MusicBrainz recording search.
-// See PLAN.md Lessons: structured fields beat free text; group recordings into songs.
+// Resolve a song search to candidate songs via MusicBrainz recording search.
+// Two ways in: title + artist (structured fields; the CLI), or one line of words in any order (the GUI).
+// See PLAN.md Lessons: plain free text is poor; group recordings into songs.
 
 import { getJson } from "../core/http.ts";
-import { coreTitle, norm } from "../core/match.ts";
+import { coreArtist, coreTitle, norm } from "../core/match.ts";
 import type { Song } from "../core/types.ts";
 
 type Recording = {
@@ -53,4 +54,69 @@ export async function resolveSong(title: string, artist = "", max = 8): Promise<
     "MusicBrainz",
   );
   return groupRecordings(data.recordings ?? []).slice(0, max);
+}
+
+// ---------- one line: "jolene dolly parton", "springsteen dancing in the dark" ----------
+
+/** Joining words people type between title and artist. Not required to match; they still count for ranking. */
+const OPTIONAL = new Set(["by", "and", "&", "-", "–", "—"]);
+
+/** The words to search for: lowercase, apostrophes kept ("don't"), other punctuation dropped. */
+export function queryWords(line: string): string[] {
+  return line
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .split(/[^\p{L}\p{N}'&\-–—]+/u)
+    .map((w) => w.replace(/^'+|'+$/g, ""))
+    .filter((w) => w && !OPTIONAL.has(w));
+}
+
+/**
+ * Every word must appear in the recording title or the artist, in any order. With `fuzzy`, words of 4+ letters
+ * may be one letter off ("dont" finds "don't"): a second try when the strict search finds nothing.
+ */
+export function lineQuery(line: string, fuzzy = false): string {
+  return queryWords(line)
+    .map((w) => w.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, "\\$1"))
+    .map((w) => (fuzzy && w.length >= 4 ? `${w}~1` : w))
+    .map((w) => `(recording:${w} OR artist:${w})`)
+    .join(" AND ");
+}
+
+const words = (s: string) => norm(s).split(" ").filter(Boolean);
+
+/**
+ * Rank songs for a one-line search. Best: the title's words are all in the line and the other words are the
+ * artist's ("jolene dolly parton" → Jolene by Dolly Parton, not a cover titled "Jolene (Dolly Parton)").
+ * Then songs whose title is the whole line, then the rest. Within a tier, more recordings first.
+ */
+export function rankForLine(line: string, songs: Song[]): Song[] {
+  const input = new Set(words(line.replace(/[&]/g, " and ")));
+  const tier = (s: Song) => {
+    const tw = words(coreTitle(s.title));
+    if (!tw.length || !tw.every((w) => input.has(w))) return 3;
+    const artist = new Set(words(coreArtist(s.artist)));
+    const rest = [...input].filter((w) => !tw.includes(w) && !OPTIONAL.has(w) && w !== "the");
+    if (!rest.length) return 1;
+    return rest.every((w) => artist.has(w)) ? 0 : 2;
+  };
+  return songs
+    .map((s, i) => ({ s, i, t: tier(s) }))
+    .toSorted((a, b) => a.t - b.t || a.i - b.i)
+    .map((x) => x.s);
+}
+
+/** One-line search: strict first, fuzzy only if that finds nothing. */
+export async function resolveLine(line: string, max = 8): Promise<Song[]> {
+  if (!queryWords(line).length) return [];
+  for (const fuzzy of [false, true]) {
+    const params = new URLSearchParams({ query: lineQuery(line, fuzzy), fmt: "json", limit: "100" });
+    const data = await getJson<{ recordings: Recording[] }>(
+      `https://musicbrainz.org/ws/2/recording?${params}`,
+      "MusicBrainz",
+    );
+    if (data.recordings?.length) return rankForLine(line, groupRecordings(data.recordings)).slice(0, max);
+  }
+  return [];
 }

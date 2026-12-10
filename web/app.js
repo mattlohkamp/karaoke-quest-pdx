@@ -6,6 +6,7 @@ const $ = (sel) => document.querySelector(sel);
 
 /** @type {{id:string,name:string,sameAs?:string,showOnly?:boolean}[]} */
 let services = [];
+// What the user typed. One line now: it goes in `title` (the CSV's input_title); `artist` stays empty.
 let input = { title: "", artist: "" };
 let song = null;
 let source = null; // EventSource for the running check
@@ -52,7 +53,7 @@ $("#search-form").addEventListener("submit", async (e) => {
     const v = fd.get(name);
     return typeof v === "string" ? v.trim() : "";
   };
-  input = { title: text("title"), artist: text("artist") };
+  input = { title: text("q"), artist: "" };
   if (!input.title) return;
   stopCheck();
   show("#results", false);
@@ -61,10 +62,10 @@ $("#search-form").addEventListener("submit", async (e) => {
   const list = $("#song-list");
   list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
   try {
-    const songs = await getJson(`/api/songs?${new URLSearchParams(input)}`);
+    const songs = await getJson(`/api/songs?${new URLSearchParams({ q: input.title })}`);
     void loadUsage();
     if (!songs.length) {
-      list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”${input.artist ? ` by “${esc(input.artist)}”` : ""}. Check the spelling, or try without the artist.</li>`;
+      list.innerHTML = `<li class="hint">No matches for “${esc(input.title)}”. Check the spelling, or try fewer words: every word has to be in the title or the artist's name.</li>`;
       return;
     }
     list.innerHTML = songs
@@ -294,7 +295,7 @@ $("#again").addEventListener("click", () => {
   show("#summary", false);
   $("#search-form").reset();
   location.hash = "";
-  $("#search-form input[name=title]").focus();
+  $("#search-form input[name=q]").focus();
 });
 
 // ---------- YouTube usage (nav) ----------
@@ -323,8 +324,7 @@ window.addEventListener("recheck", (e) => {
   void servicesReady.then(() => {
     location.hash = ""; // back to the Check view
     input = inp;
-    $("#search-form input[name=title]").value = inp.title;
-    $("#search-form input[name=artist]").value = inp.artist;
+    $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     show("#songs", false);
     show("#summary", false);
     pickSong(s);
@@ -342,4 +342,4 @@ const servicesReady = getJson("/api/services")
       `<p class="error">Couldn't load the service list: ${esc(err.message)}</p>`,
     );
   });
-$("#search-form input[name=title]").focus();
+$("#search-form input[name=q]").focus();

@@ -31,8 +31,10 @@
     <main id="view-check">
       <section id="search">
         <form id="search-form" autocomplete="off">
-          <label>Song title <input name="title" required placeholder="Jolene" /></label>
-          <label>Artist <span class="hint">(optional)</span> <input name="artist" placeholder="Dolly Parton" /></label>
+          <label
+            >Song <span class="hint">(title, and the artist if you know it, in any order)</span>
+            <input name="q" required placeholder="Jolene Dolly Parton" />
+          </label>
           <button type="submit">Search</button>
         </form>
       </section>

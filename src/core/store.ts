@@ -27,6 +27,12 @@ export type SongMemory = { song: Song; decidedAt: string; services: Record<strin
 /** What the front end sends for one service when saving. `rejected` is empty when the user didn't decide on the hits. */
 export type SignOff = { status: Status; accepted: Hit[]; rejected: Hit[]; showOnly?: boolean };
 
+/**
+ * A song's last full check, as the services answered it (before the user's decisions are applied), so its review
+ * view can be reopened without checking again. showOnly services (YouTube) are kept without their hits.
+ */
+export type KeptCheck = { song: Song; checkedAt: string; results: Result[] };
+
 /** A named list of songs (by songKey), in the order they were added. */
 export type Playlist = { id: string; name: string; songs: string[] };
 /** The user's favorite songs and playlists (songKeys). */
@@ -44,6 +50,11 @@ export interface Store {
   deletePlaylist(user: string, id: string): boolean;
   /** Add or remove a song; false when there's no such playlist. */
   setInPlaylist(user: string, id: string, key: string, on: boolean): boolean;
+  /** Keep a check's results; with `merge`, only the services given are replaced (one service checked again). */
+  keepCheck(user: string, song: Song, results: Result[], merge?: boolean): void;
+  kept(user: string, key: string): KeptCheck | undefined;
+  /** Every song the store knows (remembered or kept), by key. */
+  knownSongs(user: string): Map<string, Song>;
 }
 
 export const LOCAL_USER = "local";
@@ -53,13 +64,30 @@ export function songKey(song: Pick<Song, "title" | "artist">): string {
   return `${coreArtist(song.artist)}|${norm(song.title)}`;
 }
 
+const slugPart = (s: string) =>
+  s
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "x";
+/** The song's address in the page: "billy-joel/you-may-be-right" (from the song key, so versions share it). */
+export function songSlug(song: Pick<Song, "title" | "artist">): string {
+  return `${slugPart(coreArtist(song.artist))}/${slugPart(norm(song.title))}`;
+}
+
 /** A service entry's identity: its own page when it has one, else its normalized title, artist and detail. */
 export function hitKey(h: Pick<Hit, "title" | "artist" | "url" | "detail">): string {
   return h.url || `~${norm(h.title)}|${coreArtist(h.artist)}|${h.detail ?? ""}`;
 }
 
 // favorites and playlists are optional: files written before they existed don't have them.
-type UserData = { songs: Record<string, SongMemory>; favorites?: string[]; playlists?: Playlist[] };
+type UserData = {
+  songs: Record<string, SongMemory>;
+  favorites?: string[];
+  playlists?: Playlist[];
+  /** songKey → the song's last full check (absent for songs checked before checks were kept). */
+  checks?: Record<string, KeptCheck>;
+};
 type StoreFile = { version: 1; users: Record<string, UserData> };
 
 /** A playlist name: trimmed, one line, at most 80 characters. Empty means not allowed. */
@@ -119,9 +147,35 @@ export class JsonStore implements Store {
     if (!u) return;
     const key = songKey(song);
     delete u.songs[key];
+    if (u.checks) delete u.checks[key];
     u.favorites = u.favorites?.filter((k) => k !== key);
     for (const p of u.playlists ?? []) p.songs = p.songs.filter((k) => k !== key);
     this.save(data);
+  }
+
+  keepCheck(user: string, song: Song, results: Result[], merge = false): void {
+    this.update(user, (u) => {
+      const key = songKey(song);
+      const before = merge ? (u.checks?.[key]?.results ?? []) : [];
+      const ids = new Set(results.map((r) => r.serviceId));
+      (u.checks ??= {})[key] = {
+        song: { title: song.title, artist: song.artist, mbid: song.mbid, firstDate: song.firstDate },
+        checkedAt: new Date().toISOString(),
+        results: [...before.filter((r) => !ids.has(r.serviceId)), ...results],
+      };
+    });
+  }
+
+  kept(user: string, key: string): KeptCheck | undefined {
+    return this.load().users[user]?.checks?.[key];
+  }
+
+  knownSongs(user: string): Map<string, Song> {
+    const u = this.load().users[user];
+    const all = new Map<string, Song>();
+    for (const [k, m] of Object.entries(u?.songs ?? {})) all.set(k, m.song);
+    for (const [k, c] of Object.entries(u?.checks ?? {})) all.set(k, c.song);
+    return all;
   }
 
   private hasPlaylist(user: string, id: string): boolean {

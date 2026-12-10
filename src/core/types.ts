@@ -36,6 +36,8 @@ export type Result = {
   /** A link to the service's own search for this song, when there is one. */
   searchUrl?: string;
   note?: string;
+  /** A kept result of a showOnly service (YouTube): its hits weren't stored, only the status and search link. */
+  hitsNotKept?: boolean;
 };
 
 /** A service we query. */

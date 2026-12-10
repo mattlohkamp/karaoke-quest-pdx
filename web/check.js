@@ -31,7 +31,7 @@ export function statusOf(c) {
   const r = c.result;
   if (!r) return "checking";
   if (r.status === "error") return "error";
-  if (!r.hits.length) return "no";
+  if (!r.hits.length) return r.hitsNotKept ? r.status : "no"; // a reopened YouTube card: its saved verdict
   const shown = r.hits.slice(0, MAX_SHOWN);
   if (c.accepted.length) return c.accepted.some((i) => !shown[i].unavailable) ? "yes" : "unavailable";
   return c.touched ? "no" : r.status;
@@ -65,9 +65,14 @@ export function signOffOf(c) {
   };
 }
 
-/** Run every service for the song. Calls onResult(result) per service, then onDone(); returns a function to stop. */
-export function streamCheck(song, { onResult, onDone, onError }) {
-  const source = new EventSource(`/api/check?${new URLSearchParams({ song: JSON.stringify(song) })}`);
+/**
+ * Run every service for the song (or only the service `only`). Calls onResult(result) per service, then onDone();
+ * returns a function to stop.
+ */
+export function streamCheck(song, { onResult, onDone, onError, only }) {
+  const params = new URLSearchParams({ song: JSON.stringify(song) });
+  if (only) params.set("only", only);
+  const source = new EventSource(`/api/check?${params}`);
   let open = true;
   const stop = () => {
     open = false;

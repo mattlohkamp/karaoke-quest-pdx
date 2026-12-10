@@ -916,3 +916,9 @@ footer.credits a {
 #results .title-row #check-done {
   margin-left: auto;
 }
+
+/* A reopened song's YouTube card: check it again */
+.card .recheck-one {
+  align-self: flex-start;
+  width: auto;
+}

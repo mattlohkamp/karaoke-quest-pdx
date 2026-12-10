@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyMemory, hitKey, JsonStore, songKey } from "../src/core/store.ts";
+import { applyMemory, hitKey, JsonStore, songKey, songSlug } from "../src/core/store.ts";
 import type { Hit, Result } from "../src/core/types.ts";
 
 const hit = (title: string, url?: string, artist = "Dolly Parton"): Hit => ({
@@ -150,4 +150,36 @@ test("forget: also takes the song off favorites and every playlist", () =>
     store.forget("local", song);
     assert.deepEqual(store.lists("local").favorites, ["other"]);
     assert.deepEqual(store.lists("local").playlists[0].songs, []);
+  }));
+
+test("songSlug: artist/title, readable, shared by spellings of the same song", () => {
+  assert.equal(songSlug({ title: "You May Be Right", artist: "Billy Joel" }), "billy-joel/you-may-be-right");
+  assert.equal(
+    songSlug({ title: "Twin Cinema", artist: "The New Pornographers" }),
+    songSlug({ title: "twin cinema", artist: "New Pornographers" }),
+  );
+  assert.match(songSlug({ title: "Hey Ya!", artist: "OutKast" }), /^[a-z0-9-]+\/[a-z0-9-]+$/);
+});
+
+test("keepCheck + kept: full check kept; merge replaces one service; forget drops it", () =>
+  withStore((store) => {
+    const r = (serviceId: string, status: Result["status"], n: number): Result => ({
+      serviceId,
+      status,
+      hits: Array.from({ length: n }, (_, i) => hit(`Jolene ${i}`)),
+    });
+    store.keepCheck("local", song, [r("karafun", "yes", 2), r("youtube", "maybe", 0)]);
+    assert.equal(store.kept("local", songKey(song))?.results.length, 2);
+    store.keepCheck("local", song, [r("youtube", "yes", 0)], true);
+    const k = store.kept("local", songKey(song));
+    assert.deepEqual(
+      k?.results.map((x) => [x.serviceId, x.status, x.hits.length]),
+      [
+        ["karafun", "yes", 2],
+        ["youtube", "yes", 0],
+      ],
+    );
+    assert.ok(store.knownSongs("local").has(songKey(song)));
+    store.forget("local", song);
+    assert.equal(store.kept("local", songKey(song)), undefined);
   }));

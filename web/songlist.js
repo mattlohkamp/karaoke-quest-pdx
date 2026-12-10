@@ -82,10 +82,14 @@ document.querySelectorAll("nav a[data-view]").forEach((a) =>
   a.addEventListener("click", (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (location.pathname !== a.pathname) history.pushState(null, "", a.pathname);
-    route();
+    go(a.pathname + a.search); // the Look up song tab returns to the song or search left there (app.js sets it)
   }),
 );
+/** Go to a page address without reloading: both views (this file and app.js) follow popstate. */
+export function go(url) {
+  if (location.pathname + location.search !== url) history.pushState(null, "", url);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
 
 // ---------- data ----------
 async function load({ quiet = false } = {}) {
@@ -235,7 +239,7 @@ function cell(c, r, i) {
           `<button type="button" class="tag list-tag" data-list="${esc(p.id)}" title="Show “${esc(p.name)}”">${esc(p.name)}</button>`,
       )
       .join(" ");
-    return `<td>${esc(r.song_title)}${tags ? ` <span class="tags">${tags}</span>` : ""}</td>`;
+    return `<td><a class="song-link" href="/look-up-song/${esc(r.slug)}" title="Open this song's check">${esc(r.song_title)}</a>${tags ? ` <span class="tags">${tags}</span>` : ""}</td>`;
   }
   if (c.key === "checked_at")
     return `<td class="nowrap hint" title="${esc(when(r.checked_at))}">${esc(day(r.checked_at))}</td>`;
@@ -370,6 +374,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- table clicks ----------
+// A song's title opens its check on Look up song, without reloading the page.
+$("#list-table").addEventListener("click", (e) => {
+  const a = e.target.closest("a.song-link");
+  if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  go(a.pathname);
+});
 $("#list-table").addEventListener("click", async (e) => {
   const sortBtn = e.target.closest("button.sort");
   if (sortBtn) {
@@ -406,7 +417,7 @@ $("#list-table").addEventListener("click", async (e) => {
       new CustomEvent("recheck", {
         detail: {
           input: { title: r.input_title || r.song_title, artist: r.input_artist ?? "" },
-          song: { title: r.song_title, artist: r.song_artist, mbid: r.mbid || undefined },
+          song: { title: r.song_title, artist: r.song_artist, mbid: r.mbid || undefined, slug: r.slug },
         },
       }),
     );

@@ -51,15 +51,19 @@ async function getJson(url, opts) {
 }
 
 // ---------- step 1: search ----------
-$("#search-form").addEventListener("submit", async (e) => {
+$("#search-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
-  const text = (name) => {
-    const v = fd.get(name);
-    return typeof v === "string" ? v.trim() : "";
-  };
-  input = { title: text("q"), artist: "" };
-  if (!input.title) return;
+  const text = q().value.trim();
+  if (!text) return;
+  setUrl(lookupUrl(null, text));
+  void runSearch(text);
+});
+
+/** Look the text up on MusicBrainz and list the candidates (step 1). */
+async function runSearch(text) {
+  input = { title: text, artist: "" };
+  q().value = text;
+  syncClear();
   stopCheck();
   show("#results", false);
   show("#songs");
@@ -88,7 +92,7 @@ $("#search-form").addEventListener("submit", async (e) => {
   } catch (err) {
     list.innerHTML = `<li class="error">MusicBrainz lookup failed: ${esc(err.message)}</li>`;
   }
-});
+}
 
 // ---------- step 2: check every service ----------
 function stopCheck() {
@@ -98,6 +102,7 @@ function stopCheck() {
 
 function pickSong(s) {
   song = s;
+  if (s.slug) setUrl(lookupUrl(s.slug, input.title));
   show("#songs", false);
   show("#results");
   lockSearch(true);
@@ -152,6 +157,9 @@ function renderCards() {
       let body;
       if (!r) body = `<p class="hint">Checking…</p>`;
       else if (r.status === "error") body = `<p class="error">${esc(r.note || "Check failed.")}</p>`;
+      else if (r.hitsNotKept)
+        body = `<p class="hint">Videos aren't kept between visits: this is the saved verdict.</p>
+        <button type="button" class="recheck-one" data-svc="${esc(svc.id)}">Check ${esc(svc.name)} again</button>`;
       else if (!r.hits.length) body = `<p class="hint">Not found.</p>`;
       else {
         const shown = r.hits.slice(0, MAX_SHOWN);
@@ -353,7 +361,127 @@ $("#check-done").addEventListener("click", () => {
   closeSongPop();
   show("#results", false);
   lockSearch(false, { clear: true });
+  setUrl("/look-up-song");
 });
+
+// ---------- addresses: /look-up-song[/<artist>/<title>][?search=…] ----------
+let shownUrl = null; // the address the view shows, so a popstate for it (a tab click) changes nothing
+function lookupUrl(slug, search) {
+  return `/look-up-song${slug ? `/${slug}` : ""}${search ? `?${new URLSearchParams({ search })}` : ""}`;
+}
+/** Record the view's address (a new history entry) and point the Look up song tab at it. */
+function setUrl(url) {
+  shownUrl = url;
+  if (location.pathname + location.search !== url) history.pushState(null, "", url);
+  $('nav a[data-view="check"]').setAttribute("href", url);
+}
+/** Show what the address says: a saved song's check, a search's candidates, or an empty search. */
+function routeLookup() {
+  if (!location.pathname.startsWith("/look-up-song")) return;
+  const url = location.pathname + location.search;
+  if (url === shownUrl) return;
+  shownUrl = url;
+  $('nav a[data-view="check"]').setAttribute("href", url);
+  if (importOpen()) return; // an import on screen stays until its Done
+  const slug = location.pathname.slice("/look-up-song/".length).replace(/\/+$/, "");
+  const search = new URLSearchParams(location.search).get("search") ?? "";
+  flushSave();
+  stopCheck();
+  closeSongPop();
+  if (slug) {
+    void openKept(slug, search);
+    return;
+  }
+  show("#results", false);
+  lockSearch(false);
+  if (search) {
+    void runSearch(search);
+    return;
+  }
+  show("#songs", false);
+  q().value = "";
+  syncClear();
+}
+window.addEventListener("popstate", routeLookup);
+
+/** Reopen a saved song's check from what was kept, without checking again. */
+async function openKept(slug, search) {
+  show("#songs", false);
+  let data;
+  try {
+    data = await getJson(`/api/kept?${new URLSearchParams({ slug })}`);
+  } catch (err) {
+    lockSearch(false);
+    show("#results", false);
+    show("#songs");
+    $("#song-list").innerHTML = `<li class="hint">${esc(err.message)} <a href="/look-up-song">Search</a></li>`;
+    return;
+  }
+  await servicesReady;
+  const r = data.row;
+  song = { ...data.song, slug };
+  input = r
+    ? { title: r.input_title || search || data.song.title, artist: r.input_artist ?? "" }
+    : { title: search, artist: "" };
+  q().value = search || [input.title, input.artist].filter(Boolean).join(" ");
+  syncClear();
+  lockSearch(true);
+  show("#results");
+  $("#results-title").textContent = `${song.title} — ${song.artist}`;
+  saved = data.check;
+  cards = new Map();
+  if (data.results) {
+    for (const svc of services) {
+      if (svc.sameAs) continue;
+      const c = newCard();
+      const kept = data.results.find((x) => x.serviceId === svc.id);
+      // YouTube's videos aren't kept: its card shows the verdict that was saved.
+      if (kept?.hitsNotKept && r?.[svc.id]) kept.status = r[svc.id];
+      applyResult(c, kept ?? { serviceId: svc.id, status: "error", hits: [], note: "Not in the saved check." });
+      cards.set(svc.id, c);
+    }
+    renderCards();
+    $("#save-msg").textContent = data.checkedAt ? `Checked ${day(data.checkedAt)}.` : "";
+  } else {
+    $("#cards").innerHTML =
+      `<p class="hint">The details of this song's check weren't kept (it was checked before the app kept them).
+      <button type="button" id="check-again">Check again</button></p>`;
+    $("#save-msg").textContent = "";
+  }
+  $("#check-done").disabled = false;
+  showSongActions(data.key, data.lists);
+}
+$("#cards").addEventListener("click", (e) => {
+  if (e.target.closest("#check-again")) pickSong(song);
+  const b = e.target.closest("button.recheck-one");
+  if (b) recheckOne(b.dataset.svc);
+});
+
+/** Check one service again on a reopened song (YouTube, whose videos aren't kept), then save. */
+function recheckOne(id) {
+  const c = cards.get(id);
+  c.result = null;
+  renderCards();
+  $("#check-done").disabled = true;
+  stopStream = streamCheck(song, {
+    only: id,
+    onResult(r) {
+      applyResult(c, r);
+      renderCards();
+    },
+    onDone() {
+      stopStream = null;
+      $("#check-done").disabled = false;
+      void loadUsage();
+      void save();
+    },
+    onError() {
+      stopStream = null;
+      $("#check-done").disabled = false;
+      $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
+    },
+  });
+}
 
 // ---------- the search box's ✕ (and Esc) ----------
 const q = () => $("#search-form input[name=q]");
@@ -416,16 +544,19 @@ window.addEventListener("kq:search", (e) => {
 window.addEventListener("recheck", (e) => {
   const { input: inp, song: s } = e.detail;
   void servicesReady.then(() => {
-    // back to Look up song
-    history.pushState(null, "", "/look-up-song");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    if (importOpen()) return; // the import on screen has to be finished (Done) first
+    if (importOpen()) {
+      // the import on screen has to be finished (Done) first: just go there
+      history.pushState(null, "", $('nav a[data-view="check"]').getAttribute("href"));
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return;
+    }
     flushSave();
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     syncClear();
     show("#songs", false);
-    pickSong(s);
+    pickSong(s); // sets the song's address
+    window.dispatchEvent(new PopStateEvent("popstate")); // the Song list view gives way (songlist.js route)
   });
 });
 
@@ -478,3 +609,6 @@ const servicesReady = getJson("/api/services")
     );
   });
 $("#search-form input[name=q]").focus();
+
+// Show what the address asks for (a song, a search) on first load.
+routeLookup();

@@ -3,18 +3,21 @@
 //   npm run gui -- --no-open    start it without opening a browser
 // npm run gui watches src/ and restarts the server when a file changes; the browser opens only on the first start.
 // Pages: /look-up-song and /song-list (the same page, one view each); / redirects to /look-up-song.
+//   /look-up-song/<artist>/<title> reopens a saved song's check (GET /api/kept); ?search= is the search box.
 // API:
 //   GET  /api/services                         service list, in column order
 //   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
 //                                              (key: its song key; sure: title and artist both match the line;
 //                                              inList: it has a saved check;
 //                                              checkedAt: when the user last saved it, if the store knows)
-//   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
+//   GET  /api/check?song=<json>[&only=<id>]    Server-Sent Events: one "result" per service as it finishes, then "done".
+//                                              The results are kept (store keepCheck; only= replaces that one).
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
 //   POST /api/save  { input, song, finals, signOffs, replace? }
 //                                              append the CSV row (replacing the check `replace`
 //                                              names, if given) and remember the sign-off;
 //                                              returns { file, check, row, key, lists }
+//   GET  /api/kept?slug=                       a saved song's kept check, newest saved row and lists (reopen its view)
 //   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
 //   GET  /api/build                            { build }: changes when the server restarts or a page file changes
 //                                              (the page reloads itself; see web/app.js)
@@ -51,8 +54,8 @@ import {
 import { usageSummary } from "./core/usage.ts";
 import { firstStart } from "./core/launch.ts";
 import { errorMessage } from "./core/errors.ts";
-import { applyMemory, cleanName, JsonStore, LOCAL_USER, songKey, type SignOff } from "./core/store.ts";
-import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
+import { applyMemory, cleanName, JsonStore, LOCAL_USER, songKey, songSlug, type SignOff } from "./core/store.ts";
+import { isDerived, type Checker, type Hit, type Result, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 5178;
@@ -108,7 +111,24 @@ const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
 function parseSong(v: unknown): Song {
   if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string" || !v.title)
     throw new Error("bad song");
-  return { title: v.title, artist: v.artist, mbid: optStr(v.mbid) };
+  return { title: v.title, artist: v.artist, mbid: optStr(v.mbid), firstDate: optStr(v.firstDate) };
+}
+
+/** What's kept of a result: all of it, except a showOnly service's hits (YouTube stores no API data). */
+function keepable(r: Result, c: Checker): Result {
+  return c.showOnly
+    ? { serviceId: r.serviceId, status: r.status, hits: [], searchUrl: r.searchUrl, note: r.note, hitsNotKept: true }
+    : r;
+}
+
+/** The newest saved row of each song, by song key. */
+function latestRows(): Map<string, Record<string, string>> {
+  const latest = new Map<string, Record<string, string>>();
+  for (const r of readResults()) {
+    const k = songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" });
+    if ((r.checked_at ?? "") >= (latest.get(k)?.checked_at ?? "")) latest.set(k, r);
+  }
+  return latest;
 }
 
 /** A hit sent back by the page. match and score aren't saved, so they're not taken from it. */
@@ -167,6 +187,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(302, { Location: `/look-up-song${url.search}` });
     return res.end();
   }
+  if (req.method === "GET" && path.startsWith("/look-up-song/")) {
+    return send(res, 200, readFileSync(join(ROOT, "web", "index.html"), "utf8"), "text/html; charset=utf-8");
+  }
   if (req.method === "GET" && STATIC[path]) {
     const [file, type] = STATIC[path];
     return send(res, 200, readFileSync(join(ROOT, "web", file), "utf8"), type);
@@ -198,6 +221,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       songs.map((s) => ({
         ...s,
         key: songKey(s),
+        slug: songSlug(s),
         sure: lineTier(q, s) === 0,
         inList: listed.has(songKey(s)),
         checkedAt: store.get(USER, s)?.decidedAt,
@@ -207,15 +231,21 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   if (req.method === "GET" && path === "/api/check") {
     const song = parseSong(JSON.parse(url.searchParams.get("song") ?? "null"));
+    const only = url.searchParams.get("only"); // one service checked again (e.g. YouTube on a reopened song)
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-    const checkers = SERVICES.filter((s): s is Checker => !isDerived(s));
+    const checkers = SERVICES.filter((s): s is Checker => !isDerived(s) && (!only || s.id === only));
     const memory = store.get(USER, song);
+    const kept: Result[] = [];
     await Promise.all(
       checkers.map(async (c) => {
-        const r = applyMemory(await runCheck(c, song), memory?.services[c.id]);
+        const raw = await runCheck(c, song);
+        kept.push(keepable(raw, c));
+        const r = applyMemory(raw, memory?.services[c.id]);
         if (!res.writableEnded) res.write(`event: result\ndata: ${JSON.stringify(r)}\n\n`);
       }),
     );
+    // Kept so the song's view can be reopened later (/look-up-song/<slug>) without checking again.
+    store.keepCheck(USER, song, kept, !!only);
     res.write("event: done\ndata: {}\n\n");
     return res.end();
   }
@@ -285,8 +315,35 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       readResults().map((r) => ({
         ...r,
         song_key: songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" }),
+        slug: songSlug({ title: r.song_title ?? "", artist: r.song_artist ?? "" }),
       })),
     );
+  }
+
+  // A saved song by its slug: its kept check (with the user's decisions), its newest saved row and that row's
+  // file and time (so changes replace it), and the lists. results is null for songs checked before checks were kept.
+  if (req.method === "GET" && path === "/api/kept") {
+    const slug = url.searchParams.get("slug") ?? "";
+    const rows = latestRows();
+    const known = store.knownSongs(USER);
+    for (const [k, r] of rows)
+      if (!known.has(k))
+        known.set(k, { title: r.song_title ?? "", artist: r.song_artist ?? "", mbid: r.mbid || undefined });
+    const key = [...known.keys()].find((k) => songSlug(known.get(k) ?? { title: "", artist: "" }) === slug);
+    if (!key) return json(res, 404, { error: "No saved check for this song." });
+    const kept = store.kept(USER, key);
+    const memory = kept ? store.get(USER, kept.song) : undefined;
+    const row = rows.get(key);
+    return json(res, 200, {
+      key,
+      slug,
+      song: kept?.song ?? known.get(key),
+      checkedAt: kept?.checkedAt,
+      results: kept?.results.map((r) => applyMemory(r, memory?.services[r.serviceId])) ?? null,
+      row: row ?? null,
+      check: row ? { file: row.file, checked_at: row.checked_at } : null,
+      lists: store.lists(USER),
+    });
   }
 
   if (req.method === "GET" && path === "/api/lists") return json(res, 200, store.lists(USER));

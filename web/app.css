@@ -391,7 +391,7 @@ nav a.current {
 }
 .results-table th,
 .results-table td {
-  padding: 0.4rem 0.7rem;
+  padding: 0.4rem 0.5rem;
   text-align: left;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
@@ -412,7 +412,9 @@ nav a.current {
   background: none;
   padding: 0;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: left;
+  /* Long venue names wrap ("Punchbowl / Social") so the table fits without scrolling sideways. */
+  overflow-wrap: normal;
 }
 .results-table button.sort:hover {
   color: var(--accent);
@@ -422,6 +424,9 @@ nav a.current {
   font-weight: normal;
 }
 .results-table select {
+  /* Follow the column's width instead of setting it (the longest option is "unavailable"). */
+  width: 100%;
+  min-width: 4.5rem;
   font: inherit;
   font-size: 0.85rem;
   padding: 0.15rem 0.25rem;
@@ -489,7 +494,7 @@ nav a.current {
   border: none;
   background: none;
   color: var(--muted);
-  padding: 0.15rem 0.4rem;
+  padding: 0.15rem 0.25rem;
   font-size: 0.85rem;
   white-space: nowrap;
   display: inline-flex;
@@ -657,4 +662,16 @@ button.list-tag:hover {
 }
 .pop-new button {
   padding: 0.25rem 0.6rem;
+}
+
+/* The Song list has a column per venue: give it (and the header above it, so their edges line up) more room. */
+main#view-list,
+body:has(> main#view-list:not([hidden])) > header {
+  max-width: 1600px;
+}
+
+/* Badges in the table: a little tighter, so "UNAVAILABLE" doesn't set the column width. */
+.results-table .badge {
+  letter-spacing: 0.02em;
+  padding: 0.05rem 0.4rem;
 }

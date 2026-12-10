@@ -63,6 +63,13 @@ function when(iso) {
   const d = new Date(iso);
   return isNaN(d) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+/** Short date for the table ("Dec 9", with the year only when it isn't this year); the full time goes in a tooltip. */
+function day(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) });
+}
 async function post(url, body) {
   const res = await fetch(url, {
     method: "POST",
@@ -195,7 +202,7 @@ function columns() {
 
 function renderHead() {
   const cols = columns();
-  const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : "");
+  const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? "\u00a0▲" : "\u00a0▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#list-table thead").innerHTML = `
     <tr>${cols.map((c) => (c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
@@ -233,7 +240,8 @@ function cell(c, r, i) {
       .join(" ");
     return `<td>${esc(r.song_title)}${tags ? ` <span class="tags">${tags}</span>` : ""}</td>`;
   }
-  if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
+  if (c.key === "checked_at")
+    return `<td class="nowrap hint" title="${esc(when(r.checked_at))}">${esc(day(r.checked_at))}</td>`;
   if (!c.status) return `<td>${esc(r[c.key])}</td>`;
   const st = r[c.key] ?? "";
   if (!st) return `<td></td>`;

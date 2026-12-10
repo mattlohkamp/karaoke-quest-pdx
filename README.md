@@ -30,12 +30,12 @@ Needs Node 23.6+. Run `npm install` once.
 
 **Export:** on the Song list, Export CSV or Markdown downloads the songs shown (current Show, filter and sort): song, artist, favorite, lists, a status per venue (CSV adds each venue's link; in Markdown the status is the link), and the date checked.
 
-**Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click Song, Artist or Checked to sort; click a venue's name to show only the songs it has (yes), again to show all; type to filter; pick a status under a venue to show only those. The count reads "4 shown of 18 total" when anything is filtered; "Show all songs" next to it puts every control back to the default view.
+**Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click Song, Artist or Checked to sort; click a venue's name to show only the songs it has (yes), again to show all; type to filter. The count reads "4 shown of 18 total" when anything is filtered; "Show all songs" next to it puts every control back to the default view.
 
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
 - "Show" picks all songs (the default) or one of your lists; favorites sort first. "New list…" at the bottom of that menu turns it into a name box (Enter makes the list, ✕ or Esc goes back). Pick a list to rename or delete it (its songs stay saved).
 - Tick songs' boxes (shift-click for a range, the header box for every song shown) to act on several at once: "Add to list…" (an existing list or a new one), "Remove from" the list you're viewing, "Check again" (looks them all up again, on the Look up song tab, one YouTube search each), or "Delete…" (asks first).
-- The page address holds the table's state, so you can bookmark or share a view: `/song-list?list=<id>&q=<filter>&sort=<column>` (`song_title`, `song_artist` or `checked_at`; `-` in front for descending, e.g. `sort=-checked_at`), a status per venue column (`karafun=yes`, `youtube=requested`) and `favs=off`. Defaults are left out.
+- The page address holds the table's state, so you can bookmark or share a view: `/song-list?list=<id>&q=<filter>&sort=<column>` (`song_title`, `song_artist` or `checked_at`; `-` in front for descending, e.g. `sort=-checked_at`), venues you're showing only the songs of (`karafun=yes`) and `favs=off`. Defaults are left out.
 - After a delete, "Undo" next to the song count puts the songs back (saved checks, sign-offs, favorites and places in lists), one delete at a time, until you close the tab.
 - Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
 - It updates by itself when something is saved elsewhere (another tab, the command line).

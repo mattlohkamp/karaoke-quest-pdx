@@ -419,22 +419,6 @@ nav a.current {
 .results-table button.only.on {
   color: var(--accent);
 }
-.results-table tr.filters th {
-  padding-top: 0;
-  font-weight: normal;
-}
-.results-table select {
-  /* Follow the column's width instead of setting it (the longest option is "unavailable"). */
-  width: 100%;
-  min-width: 4.5rem;
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.15rem 0.25rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--panel);
-  color: var(--text);
-}
 .results-table a {
   text-decoration: none;
 }

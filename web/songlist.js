@@ -16,7 +16,7 @@ let services = []; // [{ id, name }] in column order
 let rows = []; // every saved check, each with song_key
 let lists = { favorites: [], playlists: [] };
 let sort = { key: "checked_at", dir: -1 }; // newest first
-const statusFilter = {}; // service id → status ("" = any)
+const statusFilter = {}; // service id → "yes": only songs that venue has (its heading toggles it)
 let shown = []; // rows as last rendered, for the row buttons
 let armed = null; // { button, timer, html }: a button clicked once, waiting for the second click
 let popKey = null; // song_key whose "add to lists" popover is open
@@ -80,11 +80,10 @@ $("#show-all").addEventListener("click", () => {
   refresh();
 });
 
-// ---------- the table's state in the address: /song-list?list=…&q=…&sort=…&<service>=<status>&favs=off ----------
+// ---------- the table's state in the address: /song-list?list=…&q=…&sort=…&<venue>=yes&favs=off ----------
 // Defaults are left out, so plain /song-list is the plain table. Kept up to date in place (replaceState) on every
 // redraw: no Back-button step per keystroke. The Song list tab keeps the last address, like Look up song does.
 const DEFAULT_SORT = { key: "checked_at", dir: -1 };
-const STATUS_IN_URL = { unavailable: "requested" }; // the name people see
 const RESERVED = new Set(["list", "q", "sort", "favs"]);
 function readState() {
   const u = new URLSearchParams(location.search);
@@ -97,9 +96,8 @@ function readState() {
     ? { key: sortKey, dir: sortParam.startsWith("-") ? -1 : 1 }
     : { ...DEFAULT_SORT };
   for (const k of Object.keys(statusFilter)) delete statusFilter[k];
-  const fromUrl = Object.fromEntries(Object.entries(STATUS_IN_URL).map(([v, label]) => [label, v]));
   for (const [k, v] of u) {
-    if (!RESERVED.has(k) && v) statusFilter[k] = fromUrl[v] ?? v;
+    if (!RESERVED.has(k) && v === "yes") statusFilter[k] = "yes"; // a venue's "only songs it has" (its heading)
   }
   $("#filter").value = u.get("q") ?? "";
   $("#filter-clear").hidden = !$("#filter").value;
@@ -113,7 +111,7 @@ function stateUrl() {
     u.set("sort", `${sort.dir < 0 ? "-" : ""}${sort.key}`);
   for (const s of services) {
     const st = statusFilter[s.id];
-    if (st) u.set(s.id, STATUS_IN_URL[st] ?? st);
+    if (st) u.set(s.id, st);
   }
   if (!prefs.favFirst) u.set("favs", "off");
   const qs = u.toString();
@@ -264,16 +262,7 @@ function renderHead() {
   const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? "\u00a0▲" : "\u00a0▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#list-table thead").innerHTML = `
-    <tr>${cols.map((c) => (c.status ? onlyHead(c) : c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
-    <tr class="filters">${cols
-      .map((c) =>
-        c.status
-          ? `<th><select data-status="${esc(c.key)}" aria-label="${esc(c.label)} status">
-          ${["", "yes", "maybe", "unavailable", "no", "error"].map((v) => `<option value="${v}" ${statusFilter[c.key] === v ? "selected" : ""}>${v ? statusLabel(v) : "any"}</option>`).join("")}
-        </select></th>`
-          : "<th></th>",
-      )
-      .join("")}</tr>`;
+    <tr>${cols.map((c) => (c.status ? onlyHead(c) : c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>`;
 }
 
 function cell(c, r, i) {
@@ -713,13 +702,6 @@ $("#list-table").addEventListener("click", async (e) => {
   }
 });
 
-$("#list-table").addEventListener("change", (e) => {
-  const s = e.target.closest("select[data-status]");
-  if (!s) return;
-  statusFilter[s.dataset.status] = s.value;
-  renderBody();
-});
-
 // ---------- toolbar ----------
 $("#show").addEventListener("change", () => {
   if ($("#show").value === NEW_LIST) return openNewList();
@@ -845,15 +827,7 @@ $("#filter-clear").addEventListener("click", clearFilter);
 let version = null;
 async function poll() {
   if ($("#view-list").hidden || document.hidden) return;
-  if (
-    popKey ||
-    armed ||
-    naming ||
-    !$("#new-list-box").hidden ||
-    !$("#bulk-pop").hidden ||
-    document.activeElement?.closest?.("#list-table select")
-  )
-    return;
+  if (popKey || armed || naming || !$("#new-list-box").hidden || !$("#bulk-pop").hidden) return;
   try {
     const v = (await (await fetch("/api/version")).json()).version;
     if (version !== null && v !== version) await load({ quiet: true });

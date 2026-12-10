@@ -199,20 +199,7 @@ function updateGo() {
       ? "Save the list"
       : "Look up songs";
   go.disabled = busy || !(toCheck || (listName && picked.length));
-  if (busy) return;
-  const out = items.filter((it) => !it.candidates[it.pick]).length;
-  const unsure = items.filter((it) => it.candidates[it.pick] && !it.candidates[it.pick].sure).length;
-  const again = picked.length - toCheck;
-  sayDialog(
-    [
-      `${plural(picked.length, "song")} found`,
-      unsure && `${unsure} to check`,
-      out && `${out} left out`,
-      again && `${again} already in your song list, not looked up again`,
-    ]
-      .filter(Boolean)
-      .join(", ") + ".",
-  );
+  if (!busy) sayDialog(""); // the Finding… progress is done; the table says the rest
 }
 form.elements.listname.addEventListener("input", () => {
   if (!$("#import-step-verify").hidden) updateGo();

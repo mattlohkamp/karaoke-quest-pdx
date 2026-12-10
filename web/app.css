@@ -906,13 +906,6 @@ footer.credits a {
   color: inherit;
 }
 
-/* The search, locked while a song or an import is being reviewed (Done unlocks it) */
-#search-form.locked {
-  opacity: 0.45;
-}
-#search-form.locked * {
-  cursor: not-allowed;
-}
 #results .title-row #check-done {
   margin-left: auto;
 }
@@ -921,4 +914,39 @@ footer.credits a {
 .card .recheck-one {
   align-self: flex-start;
   width: auto;
+}
+
+/* Which song do you mean?: paste a MusicBrainz link instead */
+.mb-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+}
+.mb-link label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 0 1 32rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.mb-link input {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+.mb-link .hint {
+  align-self: center;
+}
+
+/* "from <album>" after a song's title and artist */
+.album {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 0.9em;
 }

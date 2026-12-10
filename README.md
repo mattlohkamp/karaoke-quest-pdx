@@ -20,7 +20,7 @@ Needs Node 23.6+. Run `npm install` once.
 **In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/look-up-song and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). It restarts itself when the code in `src/` changes, so a page refresh always shows the latest version. Then:
 
 1. On **Look up song**, type the title, and the artist if you know it, in one box, in any order: `jolene dolly parton`, `springsteen dancing in the dark`. A bare title works too, but with the artist the right song comes first.
-2. Pick the right song from the MusicBrainz matches.
+2. Pick the right song from the MusicBrainz matches (each shows the album it's from). Not there? Paste the song's MusicBrainz recording link (`https://musicbrainz.org/recording/…`) in the box below them, or in the search box.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
 4. It's saved by itself once every service has answered, even when nobody has the song; changes you make afterwards update that save. Next to the song's title: ★ Favorite, and a button to add it to lists.
 

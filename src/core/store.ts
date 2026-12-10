@@ -159,7 +159,7 @@ export class JsonStore implements Store {
       const before = merge ? (u.checks?.[key]?.results ?? []) : [];
       const ids = new Set(results.map((r) => r.serviceId));
       (u.checks ??= {})[key] = {
-        song: { title: song.title, artist: song.artist, mbid: song.mbid, firstDate: song.firstDate },
+        song: { title: song.title, artist: song.artist, mbid: song.mbid, firstDate: song.firstDate, album: song.album },
         checkedAt: new Date().toISOString(),
         results: [...before.filter((r) => !ids.has(r.serviceId)), ...results],
       };

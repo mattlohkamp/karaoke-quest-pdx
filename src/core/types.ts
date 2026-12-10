@@ -7,6 +7,8 @@ export type Song = {
   mbid?: string;
   firstDate?: string;
   recordings?: number;
+  /** The album it's from (MusicBrainz release group): the original album, not a compilation, where there is one. */
+  album?: string;
 };
 
 /** How well one service entry matches the song. */

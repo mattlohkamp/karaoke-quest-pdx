@@ -6,7 +6,8 @@
 //   /look-up-song/<artist>/<title> reopens a saved song's check (GET /api/kept); ?search= is the search box.
 // API:
 //   GET  /api/services                         service list, in column order
-//   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
+//   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order,
+//                                              or the one recording a pasted MusicBrainz recording link names
 //                                              (key: its song key; sure: title and artist both match the line;
 //                                              inList: it has a saved check;
 //                                              checkedAt: when the user last saved it, if the store knows)
@@ -38,7 +39,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { lineTier, resolveLine } from "./resolve/musicbrainz.ts";
+import { lineTier, musicBrainzLink, recordingById, resolveLine } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import {
   buildRow,
@@ -111,7 +112,13 @@ const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
 function parseSong(v: unknown): Song {
   if (!isRecord(v) || typeof v.title !== "string" || typeof v.artist !== "string" || !v.title)
     throw new Error("bad song");
-  return { title: v.title, artist: v.artist, mbid: optStr(v.mbid), firstDate: optStr(v.firstDate) };
+  return {
+    title: v.title,
+    artist: v.artist,
+    mbid: optStr(v.mbid),
+    firstDate: optStr(v.firstDate),
+    album: optStr(v.album),
+  };
 }
 
 /** What's kept of a result: all of it, except a showOnly service's hits (YouTube stores no API data). */
@@ -210,7 +217,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "GET" && path === "/api/songs") {
     const q = url.searchParams.get("q")?.trim() ?? "";
     if (!q) return json(res, 400, { error: "q is required" });
-    const songs = await resolveLine(q);
+    // A pasted MusicBrainz recording link (or id) is that recording, no searching.
+    const link = musicBrainzLink(q);
+    if (link?.kind === "other")
+      return json(res, 400, { error: "That's not a recording link: open the song's recording page on MusicBrainz." });
+    const byLink = link ? await recordingById(link.id) : undefined;
+    if (link && !byLink) return json(res, 404, { error: "MusicBrainz has no recording with that link." });
+    const songs = byLink ? [byLink] : await resolveLine(q);
     // In the Song list = has a saved check (the store only knows songs saved since it was added).
     const listed = new Set(
       readResults().map((r) => songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" })),
@@ -222,7 +235,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         ...s,
         key: songKey(s),
         slug: songSlug(s),
-        sure: lineTier(q, s) === 0,
+        sure: !!byLink || lineTier(q, s) === 0,
         inList: listed.has(songKey(s)),
         checkedAt: store.get(USER, s)?.decidedAt,
       })),

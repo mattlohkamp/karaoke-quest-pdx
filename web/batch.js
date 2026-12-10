@@ -140,7 +140,8 @@ async function findAll() {
 }
 
 // ---------- verify table ----------
-const songLabel = (s) => `${s.title} — ${s.artist}${s.firstDate ? ` (${s.firstDate.slice(0, 4)})` : ""}`;
+const songLabel = (s) =>
+  `${s.title} — ${s.artist}${s.album ? `, from ${s.album}` : ""}${s.firstDate ? ` (${s.firstDate.slice(0, 4)})` : ""}`;
 
 function renderVerify() {
   $("#verify-table").innerHTML =

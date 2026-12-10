@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineQuery, queryWords, lineTier, rankForLine } from "../src/resolve/musicbrainz.ts";
+import {
+  bestAlbum,
+  lineQuery,
+  musicBrainzLink,
+  queryWords,
+  lineTier,
+  rankForLine,
+} from "../src/resolve/musicbrainz.ts";
 import type { Song } from "../src/core/types.ts";
 
 const s = (title: string, artist: string, recordings = 1): Song => ({ title, artist, recordings });
@@ -60,4 +67,45 @@ test("lineTier: title and artist both there = 0; bare title = 1; extra words = 2
   assert.equal(lineTier("dolly parton 9 to 5", jolene), 3);
   assert.equal(lineTier("losing my religion rem", { title: "Losing My Religion", artist: "R.E.M." }), 0);
   assert.equal(lineTier("highway to hell acdc", { title: "Highway to Hell", artist: "AC/DC" }), 0);
+});
+
+test("musicBrainzLink: recording links and bare ids; other MusicBrainz links; anything else", () => {
+  const id = "96fb5e4a-4983-4a4f-b492-28696192dfbe";
+  for (const t of [
+    `https://musicbrainz.org/recording/${id}`,
+    `musicbrainz.org/recording/${id}/`,
+    `https://beta.musicbrainz.org/recording/${id}?tab=x`,
+    ` ${id.toUpperCase()} `,
+  ])
+    assert.deepEqual(musicBrainzLink(t), { kind: "recording", id }, t);
+  assert.deepEqual(musicBrainzLink(`https://musicbrainz.org/work/${id}`), { kind: "other" });
+  assert.equal(musicBrainzLink("my lullaby lion king"), undefined);
+  assert.equal(musicBrainzLink(`https://example.com/recording/${id}`), undefined);
+});
+
+test("bestAlbum: the original album, not compilations or live; then the earliest", () => {
+  const rel = (title: string, date: string, type: string, secondary: string[] = [], status = "Official") => ({
+    title,
+    date,
+    status,
+    "release-group": { title, "primary-type": type, "secondary-types": secondary },
+  });
+  const rec = (releases: ReturnType<typeof rel>[]) => ({ id: "x", title: "You May Be Right", releases });
+  assert.equal(
+    bestAlbum([
+      rec([rel("The Hits", "2010", "Album", ["Compilation"]), rel("Live at Shea", "2011", "Album", ["Live"])]),
+      rec([rel("Glass Houses", "", "Album"), rel("You May Be Right", "1980", "Single")]),
+    ]),
+    "Glass Houses",
+  );
+  assert.equal(
+    bestAlbum([
+      rec([
+        rel("The Lion King 2", "2004", "Album", ["Soundtrack"]),
+        rel("Return to Pride Rock", "1998", "Album", ["Soundtrack"]),
+      ]),
+    ]),
+    "Return to Pride Rock",
+  );
+  assert.equal(bestAlbum([rec([])]), undefined);
 });

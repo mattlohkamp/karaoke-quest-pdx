@@ -108,6 +108,19 @@
       <section id="songs" hidden>
         <h2>Which song do you mean?</h2>
         <ol id="song-list" class="song-list"></ol>
+        <form id="mb-link-form" class="mb-link" autocomplete="off">
+          <label
+            >Not here? Paste its MusicBrainz link
+            <input
+              name="mblink"
+              type="url"
+              required
+              placeholder="https://musicbrainz.org/recording/…"
+              aria-describedby="mb-link-msg"
+          /></label>
+          <button type="submit">Use</button>
+          <span id="mb-link-msg" class="hint" role="status"></span>
+        </form>
       </section>
 
       <section id="results" hidden>

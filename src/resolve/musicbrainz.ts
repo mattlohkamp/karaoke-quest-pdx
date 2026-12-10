@@ -12,7 +12,40 @@ type Recording = {
   disambiguation?: string;
   "first-release-date"?: string;
   "artist-credit"?: { name: string; joinphrase?: string }[];
+  releases?: Release[];
 };
+type Release = {
+  title: string;
+  date?: string;
+  status?: string;
+  "release-group"?: { title?: string; "primary-type"?: string; "secondary-types"?: string[] };
+};
+
+/**
+ * How good a release is as "the album it's from" (lower is better): official first; then albums and soundtracks,
+ * EPs and singles, live albums, compilations; MusicBrainz lists a hit song on dozens of compilations.
+ */
+function releaseRank(r: Release): number {
+  const g = r["release-group"] ?? {};
+  const type = { Album: 0, EP: 1, Single: 2 }[g["primary-type"] ?? ""] ?? 3;
+  const secondary = g["secondary-types"] ?? [];
+  const extra = secondary.includes("Compilation")
+    ? 20
+    : secondary.includes("Live")
+      ? 10
+      : secondary.length && !secondary.includes("Soundtrack")
+        ? 5
+        : 0;
+  return (r.status && r.status !== "Official" ? 100 : 0) + extra + type;
+}
+/** The best release of all these recordings' releases (then the earliest): its release group's title. */
+export function bestAlbum(recordings: Recording[]): string | undefined {
+  const all = recordings.flatMap((r) => r.releases ?? []);
+  const best = all.toSorted(
+    (a, b) => releaseRank(a) - releaseRank(b) || (a.date || "9999").localeCompare(b.date || "9999"),
+  )[0];
+  return best ? best["release-group"]?.title || best.title : undefined;
+}
 
 const quote = (s: string) => `"${s.replace(/(["\\])/g, "\\$1")}"`;
 
@@ -25,10 +58,12 @@ export function buildQuery(title: string, artist = ""): string {
 /** Group recordings (live takes, remasters, compilations) into songs by core title + primary artist. */
 export function groupRecordings(recordings: Recording[]): Song[] {
   const groups = new Map<string, Song>();
+  const members = new Map<string, Recording[]>();
   for (const r of recordings) {
     const primary = r["artist-credit"]?.[0]?.name ?? "?";
     const key = `${coreTitle(r.title)}|${norm(primary)}`;
     const date = r["first-release-date"] || "9999";
+    members.set(key, [...(members.get(key) ?? []), r]);
     const g = groups.get(key);
     if (!g) {
       groups.set(key, { title: r.title, artist: primary, firstDate: date, recordings: 1, mbid: r.id });
@@ -42,6 +77,7 @@ export function groupRecordings(recordings: Recording[]): Song[] {
     // Prefer a plain title over one with "(…)" decorations.
     if (!r.disambiguation && /[([]/.test(g.title) && !/[([]/.test(r.title)) g.title = r.title;
   }
+  for (const [key, g] of groups) g.album = bestAlbum(members.get(key) ?? []);
   return [...groups.values()].toSorted(
     (a, b) => (b.recordings ?? 0) - (a.recordings ?? 0) || (a.firstDate ?? "").localeCompare(b.firstDate ?? ""),
   );
@@ -127,4 +163,37 @@ export async function resolveLine(line: string, max = 8): Promise<Song[]> {
     if (data.recordings?.length) return rankForLine(line, groupRecordings(data.recordings)).slice(0, max);
   }
   return [];
+}
+
+// ---------- a pasted MusicBrainz link: https://musicbrainz.org/recording/<id> ----------
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/**
+ * A pasted MusicBrainz link (or a bare id): "recording" with its id, "other" for a MusicBrainz link to something
+ * else (a work, a release: no single performer to check), or undefined when it isn't a MusicBrainz link at all.
+ */
+export function musicBrainzLink(text: string): { kind: "recording"; id: string } | { kind: "other" } | undefined {
+  const t = text.trim();
+  const rec = new RegExp(`^(?:https?://)?(?:[a-z]+\\.)?musicbrainz\\.org/recording/(${UUID})(?:[/?#].*)?$`, "i").exec(
+    t,
+  );
+  if (rec) return { kind: "recording", id: rec[1].toLowerCase() };
+  if (new RegExp(`^${UUID}$`, "i").test(t)) return { kind: "recording", id: t.toLowerCase() };
+  if (/^(?:https?:\/\/)?(?:[a-z]+\.)?musicbrainz\.org\//i.test(t)) return { kind: "other" };
+  return undefined;
+}
+
+/** One recording by its MusicBrainz id, as a song (named like search results: title and first credited artist). */
+export async function recordingById(id: string): Promise<Song | undefined> {
+  try {
+    const r = await getJson<Recording>(
+      `https://musicbrainz.org/ws/2/recording/${encodeURIComponent(id)}?inc=artist-credits+releases+release-groups&fmt=json`,
+      "MusicBrainz",
+    );
+    return groupRecordings([r])[0];
+  } catch (e) {
+    if (e instanceof Error && /HTTP 40[04]/.test(e.message)) return undefined; // no such recording
+    throw e;
+  }
 }

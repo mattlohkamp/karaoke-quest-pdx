@@ -80,7 +80,7 @@ async function runSearch(text) {
       .map(
         (s, i) => `
       <li><button type="button" data-i="${i}">
-        <strong>${esc(s.title)}</strong> — ${esc(s.artist)}
+        <strong>${esc(s.title)}</strong> — ${esc(s.artist)}${s.album ? ` <span class="album">from <em>${esc(s.album)}</em></span>` : ""}
         <span class="hint">${esc((s.firstDate ?? "").slice(0, 4))}${s.recordings ? ` · ${s.recordings} recording${s.recordings === 1 ? "" : "s"}` : ""}</span>
         ${s.checkedAt ? `<span class="tag" title="Your earlier choices will be filled in">checked ${esc(day(s.checkedAt))}</span>` : ""}
       </button></li>`,
@@ -90,7 +90,7 @@ async function runSearch(text) {
       .querySelectorAll("button")
       .forEach((b) => b.addEventListener("click", () => pickSong(songs[Number(b.dataset.i)])));
   } catch (err) {
-    list.innerHTML = `<li class="error">MusicBrainz lookup failed: ${esc(err.message)}</li>`;
+    list.innerHTML = `<li class="error">${/link/.test(err.message) ? "" : "MusicBrainz lookup failed: "}${esc(err.message)}</li>`;
   }
 }
 
@@ -100,14 +100,20 @@ function stopCheck() {
   stopStream = null;
 }
 
+/** The song's title, artist and (smaller) its album, above its cards. */
+function showTitle(s) {
+  $("#results-title").innerHTML =
+    `${esc(s.title)} — ${esc(s.artist)}${s.album ? ` <span class="album">from <em>${esc(s.album)}</em></span>` : ""}`;
+}
+
 function pickSong(s) {
   song = s;
   if (s.slug) setUrl(lookupUrl(s.slug, input.title));
   show("#songs", false);
   show("#results");
-  lockSearch(true);
+  hideSearch(true);
   $("#check-done").disabled = true; // until every service has answered and it's saved
-  $("#results-title").textContent = `${s.title} — ${s.artist}`;
+  showTitle(s);
   $("#save-msg").textContent = "Checking services…";
   saved = null;
   show("#song-actions", false);
@@ -336,13 +342,27 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#check-pop").hidden) closeSongPop();
 });
 
-// ---------- reviewing: the search is locked until Done ----------
-/** Lock (or unlock) the search while a song or an import is on screen; Done unlocks it. */
-function lockSearch(on, { clear = false } = {}) {
-  const f = $("#search-form");
-  f.classList.toggle("locked", on);
-  for (const el of f.elements) el.disabled = on;
-  f.title = on ? "Press Done to search again" : "";
+// ---------- not among the candidates: a pasted MusicBrainz recording link ----------
+$("#mb-link-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pasted = e.target.elements.mblink.value.trim();
+  const msg = $("#mb-link-msg");
+  msg.textContent = "Looking it up…";
+  try {
+    const [s] = await getJson(`/api/songs?${new URLSearchParams({ q: pasted })}`);
+    void loadUsage();
+    msg.textContent = "";
+    e.target.reset();
+    pickSong(s);
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+});
+
+// ---------- reviewing: the search is hidden until Done ----------
+/** Hide (or bring back) the search while a song or an import is on screen; Done brings it back. */
+function hideSearch(on, { clear = false } = {}) {
+  show("#search", !on);
   if (!on && clear) {
     q().value = "";
     syncClear();
@@ -360,7 +380,7 @@ $("#check-done").addEventListener("click", () => {
   flushSave();
   closeSongPop();
   show("#results", false);
-  lockSearch(false, { clear: true });
+  hideSearch(false, { clear: true });
   setUrl("/look-up-song");
 });
 
@@ -393,7 +413,7 @@ function routeLookup() {
     return;
   }
   show("#results", false);
-  lockSearch(false);
+  hideSearch(false);
   if (search) {
     void runSearch(search);
     return;
@@ -411,7 +431,7 @@ async function openKept(slug, search) {
   try {
     data = await getJson(`/api/kept?${new URLSearchParams({ slug })}`);
   } catch (err) {
-    lockSearch(false);
+    hideSearch(false);
     show("#results", false);
     show("#songs");
     $("#song-list").innerHTML = `<li class="hint">${esc(err.message)} <a href="/look-up-song">Search</a></li>`;
@@ -425,9 +445,9 @@ async function openKept(slug, search) {
     : { title: search, artist: "" };
   q().value = search || [input.title, input.artist].filter(Boolean).join(" ");
   syncClear();
-  lockSearch(true);
+  hideSearch(true);
   show("#results");
-  $("#results-title").textContent = `${song.title} — ${song.artist}`;
+  showTitle(song);
   saved = data.check;
   cards = new Map();
   if (data.results) {
@@ -528,13 +548,13 @@ window.addEventListener("kq:batch", () => {
   stopCheck();
   show("#songs", false);
   show("#results", false);
-  lockSearch(true);
+  hideSearch(true);
 });
-window.addEventListener("kq:batch-done", () => lockSearch(false, { clear: true }));
+window.addEventListener("kq:batch-done", () => hideSearch(false, { clear: true }));
 window.addEventListener("kq:usage", () => void loadUsage());
 // "check on its own" on an imported line: the normal search, to pick a different song
 window.addEventListener("kq:search", (e) => {
-  lockSearch(false);
+  hideSearch(false);
   $("#search-form input[name=q]").value = e.detail;
   syncClear();
   $("#search-form").requestSubmit();

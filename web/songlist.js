@@ -137,8 +137,7 @@ function visibleRows() {
     if (!latest.has(k) || (r.checked_at ?? "") > (latest.get(k).checked_at ?? "")) latest.set(k, r);
   }
   let list = [...latest.values()];
-  if (prefs.show === "fav") list = list.filter((r) => isFav(r.song_key));
-  else if (prefs.show !== "all") {
+  if (prefs.show !== "all") {
     const p = currentList();
     list = p ? list.filter((r) => p.songs.includes(r.song_key)) : [];
   }
@@ -178,12 +177,13 @@ function visibleRows() {
 
 // ---------- rendering ----------
 function renderTools() {
-  if (prefs.show !== "all" && prefs.show !== "fav" && !currentList()) prefs.show = "all"; // that list was deleted
+  // A deleted list, or "fav" from before favorites sorted first instead of having their own view.
+  if (prefs.show !== "all" && !currentList()) prefs.show = "all";
   const n = (keys) => new Set(rows.map((r) => r.song_key).filter((k) => keys.includes(k))).size;
   $("#show").innerHTML = [
     `<option value="all">All songs</option>`,
-    `<option value="fav">★ Favorites (${n(lists.favorites)})</option>`,
     ...lists.playlists.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${n(p.songs)})</option>`),
+    `<option value="${NEW_LIST}">New list…</option>`,
   ].join("");
   $("#show").value = prefs.show;
   $("#fav-first").checked = prefs.favFirst;
@@ -194,6 +194,7 @@ function renderTools() {
 
 function columns() {
   return [
+    { key: "_sel", label: "Select", action: true },
     { key: "_fav", label: "Favorite", action: true },
     { key: "song_title", label: "Song" },
     { key: "song_artist", label: "Artist" },
@@ -208,7 +209,7 @@ function renderHead() {
   const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? "\u00a0▲" : "\u00a0▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#list-table thead").innerHTML = `
-    <tr>${cols.map((c) => (c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
+    <tr>${cols.map((c) => (c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
     <tr class="filters">${cols
       .map((c) =>
         c.status
@@ -222,6 +223,8 @@ function renderHead() {
 
 function cell(c, r, i) {
   const song = `“${r.song_title}”`;
+  if (c.key === "_sel")
+    return `<td class="sel"><input type="checkbox" data-sel="${i}" ${selected.has(r.song_key) ? "checked" : ""} aria-label="${esc(`Select ${song}`)}" /></td>`;
   if (c.key === "_fav") {
     const on = isFav(r.song_key);
     const label = on ? `Unfavorite ${song}` : `Favorite ${song}`;
@@ -260,15 +263,15 @@ function renderBody() {
   const cols = columns();
   const empty = !rows.length
     ? "Nothing saved yet. Add a song and save it."
-    : prefs.show === "fav" && !lists.favorites.length
-      ? "No favorites yet. Click ☆ next to a song."
-      : currentList() && !currentList().songs.length
-        ? "This list is empty. Use the list button on a song's row to add it."
-        : "No songs match the filters.";
+    : currentList() && !currentList().songs.length
+      ? "This list is empty. In All songs, tick songs and use Add to list, or a song's list button."
+      : "No songs match the filters.";
   $("#list-table tbody").innerHTML = list.length
     ? list
         .map((r, i) => {
-          const cls = [isFav(r.song_key) && "is-fav", noHits(r) && "no-hits"].filter(Boolean).join(" ");
+          const cls = [isFav(r.song_key) && "is-fav", noHits(r) && "no-hits", selected.has(r.song_key) && "selected"]
+            .filter(Boolean)
+            .join(" ");
           const title = noHits(r) ? ' title="No venue has this song"' : "";
           return `<tr${cls ? ` class="${cls}"` : ""}${title}>${cols.map((c) => cell(c, r, i)).join("")}</tr>`;
         })
@@ -278,6 +281,7 @@ function renderBody() {
   const songs = new Set(rows.map((r) => r.song_key)).size;
   const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
   say(list.length < songs ? `${list.length} of ${n(songs, "song")}` : n(songs, "song"));
+  renderBulk(); // songs no longer shown drop out of the selection
 }
 
 function refresh() {
@@ -285,9 +289,125 @@ function refresh() {
   renderBody();
 }
 
+// ---------- selecting rows: add several songs to a list at once ----------
+const selected = new Set(); // song keys
+let lastSel = null; // index (in `shown`) of the last checkbox clicked, for shift-click ranges
+
+/** The bar above the table while songs are selected, and the header checkbox. */
+function renderBulk() {
+  // Only songs on screen stay selected (a filter or another list hides the rest: they're dropped, not acted on).
+  const onScreen = new Set(shown.map((r) => r.song_key));
+  for (const k of selected) if (!onScreen.has(k)) selected.delete(k);
+  const n = selected.size;
+  $("#bulk").hidden = n === 0;
+  if (n === 0) closeBulkPop();
+  $("#bulk-count").textContent = `${n} song${n === 1 ? "" : "s"} selected`;
+  const p = currentList();
+  $("#bulk-remove").hidden = !p;
+  if (p) $("#bulk-remove").textContent = `Remove from “${p.name}”`;
+  const all = $("#sel-all");
+  if (all) {
+    all.checked = n > 0 && n === shown.length;
+    all.indeterminate = n > 0 && n < shown.length;
+  }
+}
+function setSelected(which, on) {
+  for (const r of which) {
+    if (on) selected.add(r.song_key);
+    else selected.delete(r.song_key);
+  }
+  $("#bulk-msg").textContent = "";
+  renderBody();
+}
+$("#list-table").addEventListener("click", (e) => {
+  const box = e.target.closest("input[data-sel]");
+  if (box) {
+    const i = Number(box.dataset.sel);
+    // Shift-click: everything between the last box clicked and this one, to this one's state.
+    const range =
+      e.shiftKey && lastSel !== null ? shown.slice(Math.min(i, lastSel), Math.max(i, lastSel) + 1) : [shown[i]];
+    lastSel = i;
+    setSelected(range, box.checked);
+  } else if (e.target.id === "sel-all") {
+    lastSel = null;
+    setSelected(shown, e.target.checked);
+  }
+});
+$("#bulk-clear").addEventListener("click", () => {
+  lastSel = null;
+  setSelected([...shown], false);
+});
+
+async function setInList(id, on) {
+  const keys = [...selected];
+  const name = lists.playlists.find((p) => p.id === id)?.name ?? "";
+  try {
+    lists = await post("/api/playlists/songs", { id, keys, on });
+    closeBulkPop();
+    refresh();
+    $("#bulk-msg").textContent = on ? `Added to “${name}”.` : "";
+  } catch (err) {
+    $("#bulk-msg").textContent = `Couldn't change the list: ${err.message}`;
+  }
+}
+$("#bulk-remove").addEventListener("click", () => {
+  const p = currentList();
+  if (p) void setInList(p.id, false);
+});
+
+/** The menu of lists for the selection: each list (with how many of the selected songs it has), or a new one. */
+function openBulkPop() {
+  const pop = $("#bulk-pop");
+  const keys = [...selected];
+  pop.innerHTML = `<p class="pop-title">Add ${keys.length} song${keys.length === 1 ? "" : "s"} to</p>
+    <ul class="pick-lists">${lists.playlists
+      .map((p) => {
+        const have = keys.filter((k) => p.songs.includes(k)).length;
+        return `<li><button type="button" class="link-button" data-add="${esc(p.id)}" ${have === keys.length ? "disabled" : ""}>${esc(p.name)}</button>${have ? ` <span class="hint">${have === keys.length ? "all in it" : `${have} already in it`}</span>` : ""}</li>`;
+      })
+      .join("")}</ul>
+    ${lists.playlists.length ? "" : `<p class="hint">No lists yet: name one below.</p>`}
+    <form class="pop-new" autocomplete="off">
+      <input name="newlist" placeholder="New list…" maxlength="80" aria-label="New list name" required />
+      <button type="submit">Add</button>
+    </form>`;
+  pop.hidden = false;
+  const b = $("#bulk-add").getBoundingClientRect();
+  pop.style.top = `${b.bottom + window.scrollY + 4}px`;
+  pop.style.left = `${b.left + window.scrollX}px`;
+  (pop.querySelector("button[data-add]:not([disabled])") ?? pop.querySelector("input"))?.focus();
+}
+function closeBulkPop() {
+  $("#bulk-pop").hidden = true;
+}
+$("#bulk-add").addEventListener("click", () => ($("#bulk-pop").hidden ? openBulkPop() : closeBulkPop()));
+$("#bulk-pop").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-add]");
+  if (b) void setInList(b.dataset.add, true);
+});
+$("#bulk-pop").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = e.target.elements.newlist.value.trim();
+  if (!name) return;
+  try {
+    const before = new Set(lists.playlists.map((p) => p.id));
+    lists = await post("/api/playlists", { name });
+    const made = lists.playlists.find((p) => !before.has(p.id));
+    if (made) await setInList(made.id, true);
+  } catch (err) {
+    $("#bulk-msg").textContent = `Couldn't make the list: ${err.message}`;
+  }
+});
+document.addEventListener("click", (e) => {
+  if (!$("#bulk-pop").hidden && !e.target.closest("#bulk-pop, #bulk-add")) closeBulkPop();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#bulk-pop").hidden) closeBulkPop();
+});
+
 // ---------- export: the songs shown, as CSV or Markdown ----------
 function download(text, ext, type) {
-  const list = prefs.show === "fav" ? "favorites" : (currentList()?.name ?? "");
+  const list = currentList()?.name ?? "";
   const name = ["karaoke-songs", list, new Date().toLocaleDateString("en-CA")]
     .filter(Boolean)
     .join("-")
@@ -449,6 +569,7 @@ $("#list-table").addEventListener("change", (e) => {
 
 // ---------- toolbar ----------
 $("#show").addEventListener("change", () => {
+  if ($("#show").value === NEW_LIST) return openNewList();
   prefs.show = $("#show").value;
   savePrefs();
   refresh();
@@ -460,13 +581,56 @@ $("#fav-first").addEventListener("change", () => {
 });
 
 // New list / rename: one small inline form.
-let naming = null; // "new" | "rename"
-function openNaming(mode) {
-  naming = mode;
+// ---------- a new list: "New list…" in the Show menu turns it into a name box (✕ or Esc turns it back) ----------
+const NEW_LIST = "__new";
+function openNewList() {
+  $("#show").hidden = true;
+  $("#list-rename").hidden = true;
+  $("#list-delete").hidden = true;
+  $("#new-list-box").hidden = false;
+  $("#new-list-name").value = "";
+  $("#new-list-name").focus();
+}
+function closeNewList() {
+  $("#new-list-box").hidden = true;
+  $("#show").hidden = false;
+  renderTools(); // back to the list that was showing, with its Rename and Delete
+}
+$("#new-list-cancel").addEventListener("click", () => {
+  closeNewList();
+  $("#show").focus();
+});
+$("#new-list-name").addEventListener("keydown", async (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeNewList();
+    $("#show").focus();
+    return;
+  }
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const name = $("#new-list-name").value.trim();
+  if (!name) return;
+  try {
+    const before = new Set(lists.playlists.map((p) => p.id));
+    lists = await post("/api/playlists", { name });
+    // Show the new (empty) list.
+    prefs.show = lists.playlists.find((p) => !before.has(p.id))?.id ?? prefs.show;
+    savePrefs();
+    closeNewList();
+    refresh();
+  } catch (err) {
+    say(`Couldn't make the list: ${err.message}`);
+  }
+});
+
+// ---------- renaming a list ----------
+let naming = null; // "rename" while the name form is open
+function openNaming() {
+  naming = "rename";
   const f = $("#list-name-form");
   f.hidden = false;
-  f.elements.listname.value = mode === "rename" ? (currentList()?.name ?? "") : "";
-  $("#list-name-save").textContent = mode === "rename" ? "Rename" : "Create";
+  f.elements.listname.value = currentList()?.name ?? "";
   f.elements.listname.focus();
   f.elements.listname.select();
 }
@@ -474,8 +638,7 @@ function closeNaming() {
   naming = null;
   $("#list-name-form").hidden = true;
 }
-$("#list-new").addEventListener("click", () => openNaming("new"));
-$("#list-rename").addEventListener("click", () => openNaming("rename"));
+$("#list-rename").addEventListener("click", openNaming);
 $("#list-name-cancel").addEventListener("click", closeNaming);
 $("#list-name-form").addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeNaming();
@@ -484,14 +647,7 @@ $("#list-name-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#list-name-form").elements.listname.value;
   try {
-    if (naming === "rename") lists = await post("/api/playlists/rename", { id: prefs.show, name });
-    else {
-      const before = new Set(lists.playlists.map((p) => p.id));
-      lists = await post("/api/playlists", { name });
-      // Show the new (empty) list.
-      prefs.show = lists.playlists.find((p) => !before.has(p.id))?.id ?? prefs.show;
-      savePrefs();
-    }
+    lists = await post("/api/playlists/rename", { id: prefs.show, name });
     closeNaming();
     refresh();
   } catch (err) {
@@ -540,7 +696,15 @@ $("#filter-clear").addEventListener("click", clearFilter);
 let version = null;
 async function poll() {
   if ($("#view-list").hidden || document.hidden) return;
-  if (popKey || armed || naming || document.activeElement?.closest?.("#list-table select")) return;
+  if (
+    popKey ||
+    armed ||
+    naming ||
+    !$("#new-list-box").hidden ||
+    !$("#bulk-pop").hidden ||
+    document.activeElement?.closest?.("#list-table select")
+  )
+    return;
   try {
     const v = (await (await fetch("/api/version")).json()).version;
     if (version !== null && v !== version) await load({ quiet: true });

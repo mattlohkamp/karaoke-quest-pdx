@@ -48,8 +48,8 @@ export interface Store {
   createPlaylist(user: string, name: string): Playlist;
   renamePlaylist(user: string, id: string, name: string): boolean;
   deletePlaylist(user: string, id: string): boolean;
-  /** Add or remove a song; false when there's no such playlist. */
-  setInPlaylist(user: string, id: string, key: string, on: boolean): boolean;
+  /** Add or remove songs (one key or several); false when there's no such playlist. */
+  setInPlaylist(user: string, id: string, keys: string | string[], on: boolean): boolean;
   /** Keep a check's results; with `merge`, only the services given are replaced (one service checked again). */
   keepCheck(user: string, song: Song, results: Result[], merge?: boolean): void;
   kept(user: string, key: string): KeptCheck | undefined;
@@ -232,15 +232,15 @@ export class JsonStore implements Store {
     });
   }
 
-  setInPlaylist(user: string, id: string, key: string, on: boolean): boolean {
+  setInPlaylist(user: string, id: string, keys: string | string[], on: boolean): boolean {
     if (!this.hasPlaylist(user, id)) return false;
+    const list = typeof keys === "string" ? [keys] : keys;
     return this.update(user, (u) => {
       const p = u.playlists?.find((x) => x.id === id);
       if (!p) return false;
-      // Adding a song that's already there keeps its place (a pasted list re-adds songs it skipped).
-      if (on) {
-        if (!p.songs.includes(key)) p.songs = [...p.songs, key];
-      } else p.songs = p.songs.filter((k) => k !== key);
+      // Adding a song that's already there keeps its place (an import re-adds songs it skipped).
+      if (on) p.songs = [...p.songs, ...list.filter((k, i) => !p.songs.includes(k) && list.indexOf(k) === i)];
+      else p.songs = p.songs.filter((k) => !list.includes(k));
       return true;
     });
   }

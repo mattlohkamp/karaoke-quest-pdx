@@ -360,7 +360,8 @@ nav a.current {
   display: inline-flex;
   align-items: center;
 }
-.table-tools input[type="search"] {
+.table-tools input[type="search"],
+#new-list-name {
   font: inherit;
   padding: 0.35rem 2rem 0.35rem 0.55rem;
   width: 18rem;
@@ -949,4 +950,34 @@ footer.credits a {
   color: var(--muted);
   font-weight: normal;
   font-size: 0.9em;
+}
+
+/* Song list: selecting rows */
+.results-table .sel {
+  width: 2rem;
+  text-align: center;
+}
+.results-table tr.selected td {
+  background: var(--on);
+}
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.bulk[hidden] {
+  display: none;
+}
+#bulk-count {
+  font-weight: 600;
+}
+#bulk-pop .pick-lists button[disabled] {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
 }

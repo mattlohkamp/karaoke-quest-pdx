@@ -152,13 +152,29 @@
         <label
           >Show
           <select id="show"></select>
+          <span id="new-list-box" class="search-box" hidden>
+            <input
+              id="new-list-name"
+              placeholder="New list name, then Enter"
+              maxlength="80"
+              aria-label="New list name"
+            />
+            <button
+              id="new-list-cancel"
+              type="button"
+              class="clear"
+              aria-label="Cancel the new list"
+              title="Cancel (Esc)"
+            >
+              ✕
+            </button>
+          </span>
         </label>
-        <button id="list-new" type="button">New list</button>
         <button id="list-rename" type="button" hidden>Rename</button>
         <button id="list-delete" type="button" class="danger" hidden>Delete list</button>
         <form id="list-name-form" class="inline-form" autocomplete="off" hidden>
           <input name="listname" placeholder="List name" maxlength="80" aria-label="List name" required />
-          <button id="list-name-save" type="submit">Create</button>
+          <button id="list-name-save" type="submit">Rename</button>
           <button id="list-name-cancel" type="button">Cancel</button>
         </form>
         <label
@@ -184,6 +200,14 @@
           ><button id="export-md" type="button">Markdown</button>
         </span>
       </div>
+      <div id="bulk" class="bulk" role="region" aria-label="Selected songs" hidden>
+        <span id="bulk-count"></span>
+        <button id="bulk-add" type="button" aria-haspopup="dialog">Add to list…</button>
+        <button id="bulk-remove" type="button" hidden></button>
+        <button id="bulk-clear" type="button">Clear selection</button>
+        <span id="bulk-msg" class="hint" role="status"></span>
+      </div>
+      <div id="bulk-pop" class="popover" role="dialog" aria-label="Add the selected songs to a list" hidden></div>
       <div class="table-wrap">
         <table id="list-table" class="results-table">
           <thead></thead>

@@ -594,8 +594,10 @@ function safeToReload() {
     $("#import-dialog").open ||
     !$("#songs").hidden || // picking a song
     !$("#list-pop").hidden ||
+    !$("#bulk-pop").hidden ||
     !$("#check-pop").hidden ||
     !$("#list-name-form").hidden ||
+    !$("#new-list-box").hidden ||
     // typing something (an empty box just has the cursor in it, as the search box does on load)
     (document.activeElement?.matches?.("input, textarea") && document.activeElement.value !== "");
   return !busy;

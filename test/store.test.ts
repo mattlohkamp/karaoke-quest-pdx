@@ -132,6 +132,12 @@ test("playlists: create, add/remove songs, rename, delete; names are cleaned and
     store.setInPlaylist("local", p.id, "b", false);
     assert.deepEqual(store.lists("local").playlists[0].songs, ["a"]);
     assert.equal(store.setInPlaylist("local", "nope", "a", true), false);
+    // several at once: new ones appended in order, ones already there keep their place, repeats once
+    assert.ok(store.setInPlaylist("local", p.id, ["c", "a", "d", "c"], true));
+    assert.deepEqual(store.lists("local").playlists[0].songs, ["a", "c", "d"]);
+    assert.ok(store.setInPlaylist("local", p.id, ["a", "d"], false));
+    assert.deepEqual(store.lists("local").playlists[0].songs, ["c"]);
+    assert.ok(store.setInPlaylist("local", p.id, "a", true));
     assert.ok(store.renamePlaylist("local", p.id, "Duets"));
     assert.equal(store.lists("local").playlists[0].name, "Duets");
     assert.ok(store.deletePlaylist("local", p.id));

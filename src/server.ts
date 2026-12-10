@@ -28,7 +28,7 @@
 //   POST /api/playlists { name }               new playlist
 //   POST /api/playlists/rename { id, name }
 //   POST /api/playlists/delete { id }
-//   POST /api/playlists/songs { id, key, on }  add or remove a song
+//   POST /api/playlists/songs { id, key | keys, on }  add or remove a song, or several (keys)
 //   POST /api/results/delete { checks: [{ file, checked_at }] }
 //                                              remove those rows; a song with no checks left is forgotten too
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
@@ -385,8 +385,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     } else if (path === "/api/playlists/delete") {
       if (!store.deletePlaylist(USER, id)) return json(res, 404, { error: "no such list" });
     } else {
-      if (!key) return json(res, 400, { error: "key is required" });
-      if (!store.setInPlaylist(USER, id, key, on)) return json(res, 404, { error: "no such list" });
+      // One song (key) or several (keys: songs selected in the Song list).
+      const keys = Array.isArray(body.keys)
+        ? body.keys.map(shortStr).filter((k): k is string => !!k)
+        : key
+          ? [key]
+          : [];
+      if (!keys.length) return json(res, 400, { error: "key or keys is required" });
+      if (!store.setInPlaylist(USER, id, keys, on)) return json(res, 404, { error: "no such list" });
     }
     return json(res, 200, store.lists(USER));
   }

@@ -33,7 +33,8 @@ Needs Node 23.6+. Run `npm install` once.
 **Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
 
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
-- "Show" picks all songs, your favorites, or one of your lists. "New list" makes a list; pick a list to rename or delete it (its songs stay saved).
+- "Show" picks all songs (the default) or one of your lists; favorites sort first. "New list…" at the bottom of that menu turns it into a name box (Enter makes the list, ✕ or Esc goes back). Pick a list to rename or delete it (its songs stay saved).
+- Tick songs' boxes (shift-click for a range, the header box for every song shown) to act on several at once: "Add to list…" (an existing list or a new one), or "Remove from" the list you're viewing.
 - Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
 - It updates by itself when something is saved elsewhere (another tab, the command line).
 - A song no venue has (and YouTube isn't a confirmed yes) is shown faded.

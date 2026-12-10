@@ -30,7 +30,7 @@ Needs Node 23.6+. Run `npm install` once.
 
 **Export:** on the Song list, Export CSV or Markdown downloads the songs shown (current Show, filter and sort): song, artist, favorite, lists, a status per venue (CSV adds each venue's link; in Markdown the status is the link), and the date checked.
 
-**Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
+**Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click Song, Artist or Checked to sort; click a venue's name to show only the songs it has (yes), again to show all; type to filter; pick a status under a venue to show only those.
 
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
 - "Show" picks all songs (the default) or one of your lists; favorites sort first. "New list…" at the bottom of that menu turns it into a name box (Enter makes the list, ✕ or Esc goes back). Pick a list to rename or delete it (its songs stay saved).

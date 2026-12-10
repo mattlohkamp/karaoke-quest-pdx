@@ -7,7 +7,6 @@
 import { mountListPicker, post } from "/listpicker.js";
 
 const $ = (sel) => document.querySelector(sel);
-const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 };
 
 import { LIST_PLUS, REFRESH, STAR, STAR_FILLED, TRASH } from "/icons.js";
 import { exportTable, toCsv, toMarkdown } from "/exchange.js";
@@ -83,8 +82,10 @@ function readState() {
   prefs.show = u.get("list") || "all";
   prefs.favFirst = u.get("favs") !== "off";
   const sortParam = u.get("sort") ?? "";
-  sort = sortParam
-    ? { key: sortParam.replace(/^-/, ""), dir: sortParam.startsWith("-") ? -1 : 1 }
+  const sortKey = sortParam.replace(/^-/, "");
+  // Only these columns sort (a venue's heading filters instead).
+  sort = ["song_title", "song_artist", "checked_at"].includes(sortKey)
+    ? { key: sortKey, dir: sortParam.startsWith("-") ? -1 : 1 }
     : { ...DEFAULT_SORT };
   for (const k of Object.keys(statusFilter)) delete statusFilter[k];
   const fromUrl = Object.fromEntries(Object.entries(STATUS_IN_URL).map(([v, label]) => [label, v]));
@@ -202,8 +203,7 @@ function visibleRows() {
     const st = statusFilter[s.id]; // only real columns (a link may name one that's gone)
     if (st) list = list.filter((r) => (r[s.id] ?? "") === st);
   }
-  const isStatus = services.some((s) => s.id === sort.key);
-  const val = (r) => (isStatus ? (STATUS_RANK[r[sort.key] ?? ""] ?? 5) : String(r[sort.key] ?? "").toLowerCase());
+  const val = (r) => String(r[sort.key] ?? "").toLowerCase();
   return list.toSorted((a, b) => {
     if (prefs.favFirst) {
       const f = Number(isFav(b.song_key)) - Number(isFav(a.song_key));
@@ -244,12 +244,18 @@ function columns() {
   ];
 }
 
+/** A venue's heading: a toggle showing only the songs that venue has (yes). */
+function onlyHead(c) {
+  const on = statusFilter[c.key] === "yes";
+  const title = on ? `Showing only songs ${c.label} has: click to show all` : `Show only songs ${c.label} has`;
+  return `<th><button type="button" class="sort only${on ? " on" : ""}" data-only="${esc(c.key)}" aria-pressed="${on}" title="${esc(title)}">${esc(c.label)}${on ? "\u00a0✓" : ""}</button></th>`;
+}
 function renderHead() {
   const cols = columns();
   const arrow = (k) => (sort.key === k ? (sort.dir === 1 ? "\u00a0▲" : "\u00a0▼") : "");
   const ariaSort = (k) => (sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none");
   $("#list-table thead").innerHTML = `
-    <tr>${cols.map((c) => (c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
+    <tr>${cols.map((c) => (c.status ? onlyHead(c) : c.key === "_sel" ? `<th class="sel"><input id="sel-all" type="checkbox" aria-label="Select all songs shown" /></th>` : c.action ? `<th><span class="visually-hidden">${esc(c.label)}</span></th>` : `<th aria-sort="${ariaSort(c.key)}"><button type="button" class="sort" data-key="${esc(c.key)}">${esc(c.label)}${arrow(c.key)}</button></th>`)).join("")}</tr>
     <tr class="filters">${cols
       .map((c) =>
         c.status
@@ -642,6 +648,14 @@ $("#list-table").addEventListener("click", (e) => {
   go(a.pathname);
 });
 $("#list-table").addEventListener("click", async (e) => {
+  const only = e.target.closest("button[data-only]");
+  if (only) {
+    const id = only.dataset.only;
+    statusFilter[id] = statusFilter[id] === "yes" ? "" : "yes";
+    renderHead();
+    renderBody();
+    return;
+  }
   const sortBtn = e.target.closest("button.sort");
   if (sortBtn) {
     const key = sortBtn.dataset.key;

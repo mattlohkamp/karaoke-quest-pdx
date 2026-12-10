@@ -416,6 +416,9 @@ nav a.current {
 .results-table button.sort:hover {
   color: var(--accent);
 }
+.results-table button.only.on {
+  color: var(--accent);
+}
 .results-table tr.filters th {
   padding-top: 0;
   font-weight: normal;

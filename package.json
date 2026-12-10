@@ -1,6 +1,6 @@
 {
   "name": "karaoke-quest-pdx",
-  "version": "0.1.0",
+  "version": "0.32.1",
   "private": true,
   "description": "Unified karaoke search for songs to sing in Portland, OR.",
   "license": "Apache-2.0",

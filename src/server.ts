@@ -77,6 +77,19 @@ const store = new JsonStore();
 const USER = LOCAL_USER;
 
 // Only these files are served: no path handling, so no path traversal.
+/** The app's version (semver), from package.json: read each time, so a bump shows without a restart. */
+function appVersion(): string {
+  const pkg: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  return isRecord(pkg) && typeof pkg.version === "string" ? pkg.version : "";
+}
+/** A file from web/; the page gets its version in <meta name="version"> (not shown on the page). */
+function webFile(file: string): string {
+  const text = readFileSync(join(ROOT, "web", file), "utf8");
+  if (file !== "index.html") return text;
+  const v = appVersion().replace(/[^\w.+-]/g, "");
+  return text.replace('<meta name="version" content="" />', `<meta name="version" content="${v}" />`);
+}
+
 const STATIC: Record<string, [file: string, type: string]> = {
   // The page's two views each have their own path; "/" redirects to the first (see handle).
   "/look-up-song": ["index.html", "text/html; charset=utf-8"],
@@ -222,11 +235,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return res.end();
   }
   if (req.method === "GET" && path.startsWith("/look-up-song/")) {
-    return send(res, 200, readFileSync(join(ROOT, "web", "index.html"), "utf8"), "text/html; charset=utf-8");
+    return send(res, 200, webFile("index.html"), "text/html; charset=utf-8");
   }
   if (req.method === "GET" && STATIC[path]) {
     const [file, type] = STATIC[path];
-    return send(res, 200, readFileSync(join(ROOT, "web", file), "utf8"), type);
+    return send(res, 200, webFile(file), type);
   }
 
   if (req.method === "GET" && path === "/api/services") {

@@ -71,6 +71,15 @@ function route() {
   }
 }
 
+/** Back to the default view: every song, newest first, no filters. */
+$("#show-all").addEventListener("click", () => {
+  history.replaceState(null, "", LIST_PATH);
+  readState(); // the defaults, from the plain address
+  closeNewList();
+  renderHead();
+  refresh();
+});
+
 // ---------- the table's state in the address: /song-list?list=…&q=…&sort=…&<service>=<status>&favs=off ----------
 // Defaults are left out, so plain /song-list is the plain table. Kept up to date in place (replaceState) on every
 // redraw: no Back-button step per keystroke. The Song list tab keeps the last address, like Look up song does.
@@ -323,10 +332,11 @@ function renderBody() {
         })
         .join("")
     : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`;
-  // Only what matters: "4 songs", or "2 of 4 songs" when filtered.
+  // "18 songs", or "4 shown of 18 total" when filtered.
   const songs = new Set(rows.map((r) => r.song_key)).size;
   const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
-  say(list.length < songs ? `${list.length} of ${n(songs, "song")}` : n(songs, "song"));
+  say(list.length < songs ? `${list.length} shown of ${songs} total` : n(songs, "song"));
+  $("#show-all").hidden = stateUrl() === LIST_PATH; // any control changed from the default view
   renderBulk(); // songs no longer shown drop out of the selection
 }
 

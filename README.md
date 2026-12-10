@@ -55,4 +55,4 @@ Later: paste a list of songs and get a table, one row per song and one column pe
 
 ## License
 
-See [LICENSE](LICENSE).
+See [LICENSE](LICENSE). Icons are from [Lucide](https://lucide.dev/) (ISC; the trash icon from Feather, MIT): both notices are in `web/icons.js`. Song data comes from [MusicBrainz](https://musicbrainz.org/) (CC0). The app uses YouTube API Services; the page's footer links YouTube's Terms of Service and Google's Privacy Policy, as YouTube's developer policies ask.

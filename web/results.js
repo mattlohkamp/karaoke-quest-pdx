@@ -1,6 +1,7 @@
 // Results view: every saved row from out/results*.csv as a table. Click a header to sort; filter by text
 // and per-service status; optionally only the latest check per song. Delete a check (or, in the latest-per-song
-// view, every check of that song) with a two-click button. Plain browser JS, no build step.
+// view, every check of that song) with a two-click button, or check the song again (a "recheck" event that
+// app.js handles). Row buttons show on hover or keyboard focus. Plain browser JS, no build step.
 
 const $ = (sel) => document.querySelector(sel);
 const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 };
@@ -12,6 +13,8 @@ const statusFilter = {}; // service id → status ("" = any)
 let shown = []; // rows as last rendered, for the delete buttons
 // Lucide "trash-2" (https://lucide.dev, ISC license), inline so there's no icon dependency.
 const TRASH = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
+// Lucide "refresh-cw" (same source and license).
+const REFRESH = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`;
 let armed = null; // { button, timer }: a delete button clicked once, waiting for the second click
 
 function esc(s) {
@@ -113,7 +116,7 @@ function columns() {
     { key: "song_artist", label: "Artist" },
     ...services.map((s) => ({ key: s.id, label: s.name, status: true })),
     { key: "checked_at", label: "Checked" },
-    { key: "_delete", label: "Delete", action: true },
+    { key: "_actions", label: "Actions", action: true },
   ];
 }
 
@@ -149,7 +152,8 @@ function renderBody() {
                 if (c.action) {
                   const n = latest ? rows.filter((x) => songKey(x) === songKey(r)).length : 1;
                   const what = n > 1 ? `all ${n} checks of “${r.song_title}”` : `this check of “${r.song_title}”`;
-                  return `<td><button type="button" class="delete" data-i="${i}" title="Delete ${esc(what)}" aria-label="Delete ${esc(what)}">${TRASH}</button></td>`;
+                  const song = `“${r.song_title}”`;
+                  return `<td class="row-actions nowrap"><button type="button" class="row-action refresh" data-i="${i}" title="Check ${esc(song)} again" aria-label="Check ${esc(song)} again">${REFRESH}</button><button type="button" class="row-action delete" data-i="${i}" title="Delete ${esc(what)}" aria-label="Delete ${esc(what)}">${TRASH}</button></td>`;
                 }
                 if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
                 if (!c.status) return `<td>${esc(r[c.key])}</td>`;
@@ -186,6 +190,21 @@ function disarm() {
   armed.button.innerHTML = TRASH;
   armed = null;
 }
+
+// ---------- check again ----------
+$("#results-table").addEventListener("click", (e) => {
+  const b = e.target.closest("button.refresh");
+  if (!b) return;
+  const r = shown[Number(b.dataset.i)];
+  window.dispatchEvent(
+    new CustomEvent("recheck", {
+      detail: {
+        input: { title: r.input_title || r.song_title, artist: r.input_artist ?? "" },
+        song: { title: r.song_title, artist: r.song_artist, mbid: r.mbid || undefined },
+      },
+    }),
+  );
+});
 
 $("#results-table").addEventListener("click", async (e) => {
   const b = e.target.closest("button.delete");

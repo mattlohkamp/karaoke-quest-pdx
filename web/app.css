@@ -484,8 +484,8 @@ nav a.current {
   vertical-align: -0.2em;
 }
 
-/* Results: delete button, armed after the first click */
-.results-table button.delete {
+/* Results: row buttons (check again, delete), shown on hover or keyboard focus; delete arms on the first click */
+.results-table button.row-action {
   border: none;
   background: none;
   color: var(--muted);
@@ -496,9 +496,27 @@ nav a.current {
   align-items: center;
   gap: 0.3rem;
 }
+.results-table button.row-action:hover,
+.results-table button.row-action:focus-visible {
+  color: var(--text);
+}
 .results-table button.delete:hover,
 .results-table button.delete:focus-visible {
   color: var(--error);
+}
+.results-table .row-actions button {
+  opacity: 0;
+}
+.results-table tr:hover .row-actions button,
+.results-table tr:focus-within .row-actions button,
+.results-table .row-actions button.armed {
+  opacity: 1;
+}
+/* No hover on touch screens: always show them. */
+@media (hover: none) {
+  .results-table .row-actions button {
+    opacity: 1;
+  }
 }
 .results-table button.delete.armed {
   border: 1px solid var(--error);

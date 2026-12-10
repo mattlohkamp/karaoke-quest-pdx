@@ -317,8 +317,22 @@ async function loadUsage() {
 }
 void loadUsage();
 
+// ---------- check again (from the Results tab's refresh button) ----------
+window.addEventListener("recheck", (e) => {
+  const { input: inp, song: s } = e.detail;
+  void servicesReady.then(() => {
+    location.hash = ""; // back to the Check view
+    input = inp;
+    $("#search-form input[name=title]").value = inp.title;
+    $("#search-form input[name=artist]").value = inp.artist;
+    show("#songs", false);
+    show("#summary", false);
+    pickSong(s);
+  });
+});
+
 // ---------- start ----------
-getJson("/api/services")
+const servicesReady = getJson("/api/services")
   .then((s) => {
     services = s;
   })

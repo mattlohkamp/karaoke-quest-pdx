@@ -108,3 +108,46 @@ test("forget: drops one song, keeps the others", () =>
     assert.ok(store.get("local", other));
     store.forget("local", song); // already gone: no error
   }));
+
+test("favorites: star and unstar, no duplicates", () =>
+  withStore((store) => {
+    store.setFavorite("local", "a", true);
+    store.setFavorite("local", "a", true);
+    store.setFavorite("local", "b", true);
+    assert.deepEqual(store.lists("local").favorites, ["a", "b"]);
+    store.setFavorite("local", "a", false);
+    assert.deepEqual(store.lists("local").favorites, ["b"]);
+    assert.deepEqual(store.lists("nobody"), { favorites: [], playlists: [] });
+  }));
+
+test("playlists: create, add/remove songs, rename, delete; names are cleaned and required", () =>
+  withStore((store) => {
+    const p = store.createPlaylist("local", "  Duets \n night ");
+    assert.equal(p.name, "Duets night");
+    assert.throws(() => store.createPlaylist("local", "   "), /needs a name/);
+    assert.ok(store.setInPlaylist("local", p.id, "a", true));
+    assert.ok(store.setInPlaylist("local", p.id, "b", true));
+    assert.ok(store.setInPlaylist("local", p.id, "a", true)); // already in: moves to the end, no duplicate
+    assert.deepEqual(store.lists("local").playlists[0].songs, ["b", "a"]);
+    store.setInPlaylist("local", p.id, "b", false);
+    assert.deepEqual(store.lists("local").playlists[0].songs, ["a"]);
+    assert.equal(store.setInPlaylist("local", "nope", "a", true), false);
+    assert.ok(store.renamePlaylist("local", p.id, "Duets"));
+    assert.equal(store.lists("local").playlists[0].name, "Duets");
+    assert.ok(store.deletePlaylist("local", p.id));
+    assert.equal(store.deletePlaylist("local", p.id), false);
+    assert.deepEqual(store.lists("local").playlists, []);
+  }));
+
+test("forget: also takes the song off favorites and every playlist", () =>
+  withStore((store) => {
+    const key = songKey(song);
+    store.record("local", song, { karafun: { status: "yes", accepted: [], rejected: [] } });
+    store.setFavorite("local", key, true);
+    store.setFavorite("local", "other", true);
+    const p = store.createPlaylist("local", "Mine");
+    store.setInPlaylist("local", p.id, key, true);
+    store.forget("local", song);
+    assert.deepEqual(store.lists("local").favorites, ["other"]);
+    assert.deepEqual(store.lists("local").playlists[0].songs, []);
+  }));

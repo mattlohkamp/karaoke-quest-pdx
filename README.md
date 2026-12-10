@@ -19,12 +19,17 @@ Needs Node 23.6+. Run `npm install` once.
 
 **In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). Then:
 
-1. Type a title, and the artist if you know it.
+1. On **Add song**, type a title, and the artist if you know it.
 2. Pick the right song from the MusicBrainz matches.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
 4. Save.
 
-**Results** (the tab at the top, or http://localhost:5178/#results) shows everything saved as a table: click a column header to sort, type to filter, pick a status under a service to show only those. By default only the latest check of each song is shown.
+**Song list** (the tab at the top, or http://localhost:5178/#list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
+
+- ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
+- "Show" picks all songs, your favorites, or one of your lists. "New list" makes a list; pick a list to rename or delete it (its songs stay saved).
+- Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
+- "Show every check" lists each saved check instead of one row per song.
 
 **On the command line:**
 

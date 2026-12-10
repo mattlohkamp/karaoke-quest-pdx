@@ -9,7 +9,7 @@ _Last updated: 2026-12-09_
 ## Now
 
 - GUI: double-click `start-gui.bat`, or `npm run gui` (http://localhost:5178/): search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). The user has saved songs through it, so the check flow works in a browser.
-- **Results** tab (`#results`): all saved rows as a table; sort by any column, text filter with ✕/Esc to clear, per-service status filter, latest check per song. The user looked at it and is happy with it as is (2026-12-09).
+- Tabs: **Add song** (search → pick → check → save) and **Song list** (`#list`, `web/songlist.js`): one row per saved song (latest check; "Show every check" for all), sort, text filter, per-service status filter. ☆ favorites (sorted first, toggleable), named lists ("Show" picks all / favorites / one list; New list, Rename, Delete list), list tags on each song (click to show that list). Row buttons on hover/focus: add to lists (popover with checkboxes + new list), check again, delete. View settings kept in localStorage. Favorites and lists hold songs (by song key), not service versions, and live in the store; deleting a song's last check takes it off them. Built 2026-12-09; not yet seen in a browser.
 - **Remembered sign-offs** (`src/core/store.ts`, `out/store.json`): saving also records which hits were accepted (preferred first) and rejected, per song and service. Re-checking a song fills those in, puts earlier accepted hits first, tags hits that weren't there before as "new", and shows "Last saved <date>: <status>" per card; the song picker tags songs checked before. YouTube keeps only its verdict. The CLI doesn't use the store. Built 2026-12-09; not yet tried in a browser.
 - Statuses: `yes` / `maybe` / `unavailable` (listed but not singable yet: KaraFun "Not yet available") / `no` / `error`.
 - Nav shows today's API usage (`out/usage.json`, per Pacific day): YouTube searches and units of 10,000, MusicBrainz requests and rate-limited count. The first day (2026-12-09) only counts from 11:35 AM PT, so it says "since 11:35 AM".
@@ -27,9 +27,8 @@ Open questions for the user:
 Next, in order:
 
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. User tries the Results row buttons (hover a row): check again, delete.
-3. Favorites and named playlists: star songs, add songs to playlists by name (user, 2026-12-09). Personal choices, so they belong in the store (PLAN: hosted service).
-4. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
+2. User tries the Song list: favorites, lists, row buttons.
+3. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
 
 ## Phase 0: Setup
 
@@ -64,10 +63,10 @@ Next, in order:
 - [x] GUI: streamed results with accept/reject, final summary
 - [x] GUI: results table from the saved CSVs, sort and filter
 - [~] Store confirmations (built: JSON store, GUI fills in earlier choices; not yet tried in a browser)
-- [~] Results: check a song again (refresh button: opens the Check view with the song picked; save adds a new row). Row buttons show on hover/focus, always on touch screens. Not yet seen in a browser
-- [~] Results: delete entries (built: ✕ per row, click twice; in the latest-per-song view it deletes every check of that song; a song with no checks left is forgotten in the store too. Not yet seen in a browser)
-- [ ] Favorite songs
-- [ ] Named playlists
+- [~] Song list: check a song again (refresh button: opens the Check view with the song picked; save adds a new row). Row buttons show on hover/focus, always on touch screens. Not yet seen in a browser
+- [~] Song list: delete entries (built: ✕ per row, click twice; in the latest-per-song view it deletes every check of that song; a song with no checks left is forgotten in the store too. Not yet seen in a browser)
+- [~] Favorite songs (built; not yet seen in a browser)
+- [~] Named playlists (built; not yet seen in a browser)
 - [x] Tests with fixtures (handwritten, small; no live calls)
 
 ## Phase 2: A list

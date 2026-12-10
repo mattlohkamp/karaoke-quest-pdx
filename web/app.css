@@ -531,3 +531,130 @@ nav a.current {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Song list: toolbar */
+.table-tools + .table-tools {
+  margin-top: 0;
+}
+.table-tools select,
+.inline-form input {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+.table-tools > button,
+.inline-form button {
+  font-size: 0.9rem;
+  padding: 0.3rem 0.7rem;
+}
+.inline-form {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+button.danger:hover:not(:disabled),
+button.danger.armed {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+/* Song list: favorite star. Favorites always show it; other rows on hover or focus. */
+.results-table button.fav {
+  border: none;
+  background: none;
+  padding: 0.1rem 0.3rem;
+  color: var(--muted);
+  opacity: 0;
+}
+.results-table button.fav.on {
+  color: var(--accent);
+  opacity: 1;
+}
+.results-table tr:hover button.fav,
+.results-table tr:focus-within button.fav {
+  opacity: 1;
+}
+.results-table button.fav:hover,
+.results-table button.fav:focus-visible {
+  color: var(--accent);
+}
+@media (hover: none) {
+  .results-table button.fav {
+    opacity: 1;
+  }
+}
+
+/* Song list: a song's lists, as tags that show that list */
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: 0.25rem;
+  vertical-align: middle;
+}
+button.list-tag {
+  font: inherit;
+  font-size: 0.72rem;
+  background: none;
+  cursor: pointer;
+}
+button.list-tag:hover {
+  background: var(--on);
+}
+
+/* Song list: "add to lists" popover */
+.popover {
+  position: absolute;
+  z-index: 10;
+  min-width: 14rem;
+  max-width: 20rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: 0.9rem;
+}
+.popover .pop-title {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+}
+.popover ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  display: grid;
+  gap: 0.2rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.popover label.check {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  cursor: pointer;
+}
+.popover input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.pop-new {
+  display: flex;
+  gap: 0.4rem;
+}
+.pop-new input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+.pop-new button {
+  padding: 0.25rem 0.6rem;
+}

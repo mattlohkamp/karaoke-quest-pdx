@@ -8,7 +8,13 @@
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
 //   POST /api/save  { input, song, finals, signOffs }
 //                                              append the CSV row and remember the sign-off; returns { file, row }
-//   GET  /api/results                          every saved row (all out/results*.csv files)
+//   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
+//   GET  /api/lists                            { favorites: [songKey], playlists: [{ id, name, songs: [songKey] }] }
+//   POST /api/favorite { key, on }             star or unstar a song; these POSTs all return the lists
+//   POST /api/playlists { name }               new playlist
+//   POST /api/playlists/rename { id, name }
+//   POST /api/playlists/delete { id }
+//   POST /api/playlists/songs { id, key, on }  add or remove a song
 //   POST /api/results/delete { checks: [{ file, checked_at }] }
 //                                              remove those rows; a song with no checks left is forgotten too
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
@@ -32,7 +38,7 @@ import {
 } from "./core/report.ts";
 import { usageSummary } from "./core/usage.ts";
 import { errorMessage } from "./core/errors.ts";
-import { applyMemory, JsonStore, LOCAL_USER, songKey, type SignOff } from "./core/store.ts";
+import { applyMemory, cleanName, JsonStore, LOCAL_USER, songKey, type SignOff } from "./core/store.ts";
 import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,7 +53,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
-  "/results.js": ["results.js", "text/javascript; charset=utf-8"],
+  "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
 };
 
 function send(res: ServerResponse, code: number, body: string, type = "application/json; charset=utf-8") {
@@ -92,6 +98,17 @@ function parseHit(v: unknown): Hit | undefined {
 }
 
 const STATUSES: Status[] = ["yes", "maybe", "unavailable", "no", "error"];
+
+/** A string of reasonable length (ids, song keys, names), else undefined. */
+const shortStr = (v: unknown) => (typeof v === "string" && v.length <= 500 ? v : undefined);
+
+const LIST_ROUTES = new Set([
+  "/api/favorite",
+  "/api/playlists",
+  "/api/playlists/rename",
+  "/api/playlists/delete",
+  "/api/playlists/songs",
+]);
 
 function parseHits(v: unknown): Hit[] {
   return Array.isArray(v) ? v.map(parseHit).filter((h): h is Hit => !!h) : [];
@@ -193,7 +210,46 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { file: relative(ROOT, file), row });
   }
 
-  if (req.method === "GET" && path === "/api/results") return json(res, 200, readResults());
+  if (req.method === "GET" && path === "/api/results") {
+    return json(
+      res,
+      200,
+      readResults().map((r) => ({
+        ...r,
+        song_key: songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" }),
+      })),
+    );
+  }
+
+  if (req.method === "GET" && path === "/api/lists") return json(res, 200, store.lists(USER));
+
+  if (req.method === "POST" && LIST_ROUTES.has(path)) {
+    const body: unknown = JSON.parse(await readBody(req));
+    if (!isRecord(body)) return json(res, 400, { error: "bad request" });
+    const key = shortStr(body.key);
+    const id = shortStr(body.id);
+    const on = body.on === true;
+    const name = cleanName(shortStr(body.name) ?? "");
+    if ((path === "/api/playlists" || path === "/api/playlists/rename") && !name) {
+      return json(res, 400, { error: "A list needs a name." });
+    }
+    if (path === "/api/favorite") {
+      if (!key) return json(res, 400, { error: "key is required" });
+      store.setFavorite(USER, key, on);
+    } else if (path === "/api/playlists") {
+      store.createPlaylist(USER, name);
+    } else if (!id) {
+      return json(res, 400, { error: "id is required" });
+    } else if (path === "/api/playlists/rename") {
+      if (!store.renamePlaylist(USER, id, name)) return json(res, 404, { error: "no such list" });
+    } else if (path === "/api/playlists/delete") {
+      if (!store.deletePlaylist(USER, id)) return json(res, 404, { error: "no such list" });
+    } else {
+      if (!key) return json(res, 400, { error: "key is required" });
+      if (!store.setInPlaylist(USER, id, key, on)) return json(res, 404, { error: "no such list" });
+    }
+    return json(res, 200, store.lists(USER));
+  }
 
   if (req.method === "POST" && path === "/api/results/delete") {
     const body: unknown = JSON.parse(await readBody(req));

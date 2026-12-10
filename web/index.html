@@ -6,15 +6,15 @@
     <title>karaoke-quest-pdx</title>
     <link rel="stylesheet" href="/app.css" />
     <script type="module" src="/app.js"></script>
-    <script type="module" src="/results.js"></script>
+    <script type="module" src="/songlist.js"></script>
   </head>
   <body>
     <header>
       <h1>karaoke-quest-pdx</h1>
       <p>Can I sing it in Portland?</p>
       <nav>
-        <a href="#" data-view="check">Check a song</a>
-        <a href="#results" data-view="results">Results</a>
+        <a href="#" data-view="check">Add song</a>
+        <a href="#list" data-view="list">Song list</a>
         <span class="usage hint">
           <span
             id="yt-usage"
@@ -62,16 +62,30 @@
         <table id="summary-table"></table>
         <p id="summary-file" class="hint"></p>
         <button id="again" type="button">Check another song</button>
-        <a href="#results">See all results</a>
+        <a href="#list">See the song list</a>
       </section>
     </main>
 
-    <main id="view-results" hidden>
+    <main id="view-list" hidden>
+      <div class="table-tools">
+        <label
+          >Show
+          <select id="show"></select>
+        </label>
+        <button id="list-new" type="button">New list</button>
+        <button id="list-rename" type="button" hidden>Rename</button>
+        <button id="list-delete" type="button" class="danger" hidden>Delete list</button>
+        <form id="list-name-form" class="inline-form" autocomplete="off" hidden>
+          <input name="listname" placeholder="List name" maxlength="80" aria-label="List name" required />
+          <button id="list-name-save" type="submit">Create</button>
+          <button id="list-name-cancel" type="button">Cancel</button>
+        </form>
+      </div>
       <div class="table-tools">
         <label
           >Filter
           <span class="search-box">
-            <input id="filter" type="search" placeholder="song, artist, date…" />
+            <input id="filter" type="search" placeholder="song, artist, list, date…" />
             <button
               id="filter-clear"
               type="button"
@@ -84,16 +98,18 @@
             </button>
           </span>
         </label>
-        <label class="check"><input id="latest" type="checkbox" checked /> Latest check per song only</label>
+        <label class="check"><input id="fav-first" type="checkbox" checked /> Favorites first</label>
+        <label class="check"><input id="history" type="checkbox" /> Show every check</label>
         <button id="reload" type="button">Reload</button>
         <span id="count" class="hint" role="status"></span>
       </div>
       <div class="table-wrap">
-        <table id="results-table" class="results-table">
+        <table id="list-table" class="results-table">
           <thead></thead>
           <tbody></tbody>
         </table>
       </div>
+      <div id="list-pop" class="popover" role="dialog" aria-label="Lists" hidden></div>
     </main>
   </body>
 </html>

@@ -3,6 +3,7 @@
 // Kept behind the Store interface: the server talks to it, the UI and the adapters never do (PLAN: hosted service).
 // YouTube (showOnly) keeps only its verdict, never hits (PLAN Decisions: YouTube stores no API data).
 
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { coreArtist, norm } from "./match.ts";
@@ -26,11 +27,23 @@ export type SongMemory = { song: Song; decidedAt: string; services: Record<strin
 /** What the front end sends for one service when saving. `rejected` is empty when the user didn't decide on the hits. */
 export type SignOff = { status: Status; accepted: Hit[]; rejected: Hit[]; showOnly?: boolean };
 
+/** A named list of songs (by songKey), in the order they were added. */
+export type Playlist = { id: string; name: string; songs: string[] };
+/** The user's favorite songs and playlists (songKeys). */
+export type Lists = { favorites: string[]; playlists: Playlist[] };
+
 export interface Store {
   get(user: string, song: Song): SongMemory | undefined;
   record(user: string, song: Song, signOffs: Record<string, SignOff>): void;
-  /** Drop everything remembered about the song. */
+  /** Drop everything remembered about the song, including favorite and playlist entries. */
   forget(user: string, song: Pick<Song, "title" | "artist">): void;
+  lists(user: string): Lists;
+  setFavorite(user: string, key: string, on: boolean): void;
+  createPlaylist(user: string, name: string): Playlist;
+  renamePlaylist(user: string, id: string, name: string): boolean;
+  deletePlaylist(user: string, id: string): boolean;
+  /** Add or remove a song; false when there's no such playlist. */
+  setInPlaylist(user: string, id: string, key: string, on: boolean): boolean;
 }
 
 export const LOCAL_USER = "local";
@@ -45,7 +58,14 @@ export function hitKey(h: Pick<Hit, "title" | "artist" | "url" | "detail">): str
   return h.url || `~${norm(h.title)}|${coreArtist(h.artist)}|${h.detail ?? ""}`;
 }
 
-type StoreFile = { version: 1; users: Record<string, { songs: Record<string, SongMemory> }> };
+// favorites and playlists are optional: files written before they existed don't have them.
+type UserData = { songs: Record<string, SongMemory>; favorites?: string[]; playlists?: Playlist[] };
+type StoreFile = { version: 1; users: Record<string, UserData> };
+
+/** A playlist name: trimmed, one line, at most 80 characters. Empty means not allowed. */
+export function cleanName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, 80);
+}
 
 export class JsonStore implements Store {
   private file: string;
@@ -95,10 +115,78 @@ export class JsonStore implements Store {
 
   forget(user: string, song: Pick<Song, "title" | "artist">): void {
     const data = this.load();
-    const songs = data.users[user]?.songs;
-    if (!songs || !(songKey(song) in songs)) return;
-    delete songs[songKey(song)];
+    const u = data.users[user];
+    if (!u) return;
+    const key = songKey(song);
+    delete u.songs[key];
+    u.favorites = u.favorites?.filter((k) => k !== key);
+    for (const p of u.playlists ?? []) p.songs = p.songs.filter((k) => k !== key);
     this.save(data);
+  }
+
+  private hasPlaylist(user: string, id: string): boolean {
+    return this.lists(user).playlists.some((p) => p.id === id);
+  }
+
+  /** Load, change one user's data, save. */
+  private update<T>(user: string, fn: (u: UserData) => T): T {
+    const data = this.load();
+    const result = fn((data.users[user] ??= { songs: {} }));
+    this.save(data);
+    return result;
+  }
+
+  lists(user: string): Lists {
+    const u = this.load().users[user];
+    return { favorites: u?.favorites ?? [], playlists: u?.playlists ?? [] };
+  }
+
+  setFavorite(user: string, key: string, on: boolean): void {
+    this.update(user, (u) => {
+      const favs = (u.favorites ?? []).filter((k) => k !== key);
+      u.favorites = on ? [...favs, key] : favs;
+    });
+  }
+
+  createPlaylist(user: string, name: string): Playlist {
+    const clean = cleanName(name);
+    if (!clean) throw new Error("A list needs a name.");
+    return this.update(user, (u) => {
+      const p: Playlist = { id: randomUUID(), name: clean, songs: [] };
+      (u.playlists ??= []).push(p);
+      return p;
+    });
+  }
+
+  renamePlaylist(user: string, id: string, name: string): boolean {
+    const clean = cleanName(name);
+    if (!clean) throw new Error("A list needs a name.");
+    if (!this.hasPlaylist(user, id)) return false; // nothing to change: don't write
+    return this.update(user, (u) => {
+      const p = u.playlists?.find((x) => x.id === id);
+      if (p) p.name = clean;
+      return !!p;
+    });
+  }
+
+  deletePlaylist(user: string, id: string): boolean {
+    if (!this.hasPlaylist(user, id)) return false;
+    return this.update(user, (u) => {
+      const before = u.playlists?.length ?? 0;
+      u.playlists = (u.playlists ?? []).filter((p) => p.id !== id);
+      return u.playlists.length < before;
+    });
+  }
+
+  setInPlaylist(user: string, id: string, key: string, on: boolean): boolean {
+    if (!this.hasPlaylist(user, id)) return false;
+    return this.update(user, (u) => {
+      const p = u.playlists?.find((x) => x.id === id);
+      if (!p) return false;
+      const rest = p.songs.filter((k) => k !== key);
+      p.songs = on ? [...rest, key] : rest;
+      return true;
+    });
   }
 }
 

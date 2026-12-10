@@ -317,7 +317,7 @@ async function loadUsage() {
 }
 void loadUsage();
 
-// ---------- check again (from the Results tab's refresh button) ----------
+// ---------- check again (from the Song list's refresh button) ----------
 window.addEventListener("recheck", (e) => {
   const { input: inp, song: s } = e.detail;
   void servicesReady.then(() => {

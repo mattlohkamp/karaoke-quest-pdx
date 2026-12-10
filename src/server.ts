@@ -8,8 +8,10 @@
 //                                              (checkedAt: when the user last saved that song)
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
-//   POST /api/save  { input, song, finals, signOffs }
-//                                              append the CSV row and remember the sign-off; returns { file, row, key, lists }
+//   POST /api/save  { input, song, finals, signOffs, replace? }
+//                                              append the CSV row (replacing the check `replace`
+//                                              names, if given) and remember the sign-off;
+//                                              returns { file, check, row, key, lists }
 //   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
 //   GET  /api/build                            { build }: changes when the server restarts or a page file changes
 //                                              (the page reloads itself; see web/app.js)
@@ -27,7 +29,7 @@
 import "./core/env.ts"; // first: .env before anything reads process.env
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { resolveLine } from "./resolve/musicbrainz.ts";
@@ -223,6 +225,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       song,
       finals,
     );
+    // Saving again for the same check (the user changed a tick after the auto-save): replace that row.
+    if (
+      isRecord(body.replace) &&
+      typeof body.replace.file === "string" &&
+      typeof body.replace.checked_at === "string"
+    ) {
+      deleteResults([{ file: body.replace.file, checked_at: body.replace.checked_at }]);
+    }
     const file = writeCsv(row);
     const signOffs: Record<string, SignOff> = {};
     for (const s of SERVICES) {
@@ -236,7 +246,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       };
     }
     store.record(USER, song, signOffs);
-    return json(res, 200, { file: relative(ROOT, file), row, key: songKey(song), lists: store.lists(USER) });
+    return json(res, 200, {
+      file: relative(ROOT, file),
+      check: { file: basename(file), checked_at: row.checked_at }, // pass back as `replace` to update this check
+      row,
+      key: songKey(song),
+      lists: store.lists(USER),
+    });
   }
 
   if (req.method === "GET" && path === "/api/results") {

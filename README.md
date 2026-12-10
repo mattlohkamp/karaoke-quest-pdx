@@ -22,7 +22,7 @@ Needs Node 23.6+. Run `npm install` once.
 1. On **Add song**, type the title, and the artist if you know it, in one box, in any order: `jolene dolly parton`, `springsteen dancing in the dark`. A bare title works too, but with the artist the right song comes first.
 2. Pick the right song from the MusicBrainz matches.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
-4. Save.
+4. It's saved by itself once every service has answered, even when nobody has the song; changes you make afterwards update that save. Below the cards you can favorite the song or add it to lists.
 
 **Song list** (the tab at the top, or http://localhost:5178/#list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
 
@@ -30,6 +30,7 @@ Needs Node 23.6+. Run `npm install` once.
 - "Show" picks all songs, your favorites, or one of your lists. "New list" makes a list; pick a list to rename or delete it (its songs stay saved).
 - Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
 - It updates by itself when something is saved elsewhere (another tab, the command line).
+- A song no venue has (and YouTube isn't a confirmed yes) is shown faded.
 
 **On the command line:**
 

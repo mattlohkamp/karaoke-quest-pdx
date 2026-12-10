@@ -104,7 +104,10 @@ async function load({ quiet = false } = {}) {
     // Service columns: the current services, plus any older ones found in saved rows (a column with an _url twin).
     const known = new Set(svc.map((s) => s.id));
     const extra = [...new Set(rows.flatMap((r) => Object.keys(r).filter((k) => `${k}_url` in r && !known.has(k))))];
-    services = [...svc.map((s) => ({ id: s.id, name: s.name })), ...extra.map((id) => ({ id, name: id }))];
+    services = [
+      ...svc.map((s) => ({ id: s.id, name: s.name, showOnly: !!s.showOnly })),
+      ...extra.map((id) => ({ id, name: id })),
+    ];
     renderTools();
     renderHead();
     renderBody();
@@ -114,6 +117,12 @@ async function load({ quiet = false } = {}) {
 }
 
 const isFav = (key) => lists.favorites.includes(key);
+/**
+ * No venue has it (yes, maybe, or listed but unavailable) and YouTube isn't a confirmed yes: the row is faded.
+ * YouTube's own guess is always at best "maybe" (it finds some video for almost anything), so that doesn't count.
+ */
+const noHits = (r) =>
+  !services.some((s) => (s.showOnly ? r[s.id] === "yes" : ["yes", "maybe", "unavailable"].includes(r[s.id])));
 const listsOf = (key) => lists.playlists.filter((p) => p.songs.includes(key));
 const currentList = () => lists.playlists.find((p) => p.id === prefs.show);
 
@@ -255,9 +264,11 @@ function renderBody() {
         : "No songs match the filters.";
   $("#list-table tbody").innerHTML = list.length
     ? list
-        .map(
-          (r, i) => `<tr${isFav(r.song_key) ? ' class="is-fav"' : ""}>${cols.map((c) => cell(c, r, i)).join("")}</tr>`,
-        )
+        .map((r, i) => {
+          const cls = [isFav(r.song_key) && "is-fav", noHits(r) && "no-hits"].filter(Boolean).join(" ");
+          const title = noHits(r) ? ' title="No venue has this song"' : "";
+          return `<tr${cls ? ` class="${cls}"` : ""}${title}>${cols.map((c) => cell(c, r, i)).join("")}</tr>`;
+        })
         .join("")
     : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`;
   // Only what matters: "4 songs", or "2 of 4 songs" when filtered.

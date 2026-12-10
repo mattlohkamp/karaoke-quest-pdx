@@ -99,8 +99,7 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-button[type="submit"],
-#save {
+button[type="submit"] {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
@@ -301,20 +300,7 @@ button[type="submit"],
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  margin: 1.25rem 0 2rem;
-}
-
-#summary-table {
-  border-collapse: collapse;
-  margin-bottom: 0.75rem;
-}
-#summary-table th {
-  text-align: left;
-  padding: 0.35rem 1rem 0.35rem 0;
-  font-weight: 600;
-}
-#summary-table td {
-  padding: 0.35rem 1rem 0.35rem 0;
+  margin: 1rem 0 0;
 }
 
 nav {
@@ -337,9 +323,6 @@ nav a.current {
   color: var(--accent);
   border-bottom-color: var(--accent);
   font-weight: 600;
-}
-#summary a[href="#results"] {
-  margin-left: 0.75rem;
 }
 
 /* Results table */
@@ -681,7 +664,7 @@ body:has(> main#view-list:not([hidden])) > header {
 .fav-check {
   margin-bottom: 0.35rem;
 }
-/* After saving: the same picker, as a panel under the summary */
+/* After a check: the same picker, as a panel under the cards */
 .summary-lists {
   max-width: 22rem;
   margin: 1rem 0;
@@ -727,4 +710,9 @@ body:has(> main#view-list:not([hidden])) > header {
 }
 .updated button {
   padding: 0.2rem 0.8rem;
+}
+
+/* Song list: a song no venue has. Its text and badges fade; the star and row buttons stay usable. */
+.results-table tr.no-hits td:not(:first-child):not(.row-actions) {
+  opacity: 0.45;
 }

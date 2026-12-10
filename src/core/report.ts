@@ -7,7 +7,8 @@ import { parseCsv, parseCsvObjects } from "./csv.ts";
 import { errorMessage } from "./errors.ts";
 import { isDerived, type Checker, type Hit, type Result, type Service, type Song, type Status } from "./types.ts";
 
-export const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
+/** Where results, the store and usage counts live. KQ_OUT_DIR overrides it (tests against a throwaway folder). */
+export const OUT_DIR = process.env.KQ_OUT_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
 
 /** One service's outcome after the user signs off. */
 export type Final = { status: Status; preferred?: Hit; alternates: Hit[]; searchUrl?: string; note?: string };

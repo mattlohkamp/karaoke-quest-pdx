@@ -1,4 +1,5 @@
-// GUI front end: search → pick the song → results stream in per service → accept/reject → save → favorite / lists.
+// GUI front end: search → pick the song → results stream in per service → saved automatically when the last one
+// is in → accept/reject (each change saves again, replacing that check) → favorite / lists.
 // Plain browser JS, no build step. Talks to src/server.ts.
 
 import { mountListPicker } from "/listpicker.js";
@@ -59,7 +60,6 @@ $("#search-form").addEventListener("submit", async (e) => {
   if (!input.title) return;
   stopCheck();
   show("#results", false);
-  show("#summary", false);
   show("#songs");
   const list = $("#song-list");
   list.innerHTML = `<li class="hint">Looking up MusicBrainz…</li>`;
@@ -101,8 +101,9 @@ function pickSong(s) {
   show("#songs", false);
   show("#results");
   $("#results-title").textContent = `${s.title} — ${s.artist}`;
-  $("#save").disabled = true;
   $("#save-msg").textContent = "Checking services…";
+  saved = null;
+  show("#check-lists", false);
   cards = new Map();
   for (const svc of services) if (!svc.sameAs) cards.set(svc.id, { result: null, accepted: [], touched: false });
   renderCards();
@@ -128,8 +129,8 @@ function pickSong(s) {
   source.addEventListener("done", () => {
     stopCheck();
     void loadUsage();
-    $("#save").disabled = false;
-    $("#save-msg").textContent = "";
+    // Every search is recorded, even when no venue has the song.
+    void save();
   });
   source.addEventListener("error", () => {
     if (!source) return;
@@ -213,6 +214,7 @@ $("#cards").addEventListener("change", (e) => {
   c.touched = true;
   c.accepted = t.checked ? [...c.accepted.filter((x) => x !== i), i] : c.accepted.filter((x) => x !== i);
   renderCards();
+  saveSoon();
 });
 $("#cards").addEventListener("click", (e) => {
   const t = e.target;
@@ -223,10 +225,12 @@ $("#cards").addEventListener("click", (e) => {
     c.touched = true;
     c.accepted = [i, ...c.accepted.filter((x) => x !== i)];
     renderCards();
+    saveSoon();
   } else if (t.matches("button.none")) {
     c.touched = true;
     c.accepted = [];
     renderCards();
+    saveSoon();
   }
 });
 
@@ -251,53 +255,72 @@ function signOffOf(c) {
   if (!r || r.status === "error") return { accepted: [], rejected: [] };
   const shown = r.hits.slice(0, MAX_SHOWN);
   const accepted = c.accepted.map((i) => shown[i]);
-  const decided = c.touched || accepted.length > 0;
-  const rejected = decided ? shown.filter((_, i) => !c.accepted.includes(i)) : [];
+  // Only the user's own changes are decisions. An untouched card is the app's guess: saved as the status, but not
+  // remembered as accepted/rejected hits (or every unreviewed guess would come back as if the user had chosen it).
+  if (!c.touched) return { accepted: [], rejected: [] };
+  const rejected = shown.filter((_, i) => !c.accepted.includes(i));
   const strip = (h) => ({ title: h.title, artist: h.artist, url: h.url, detail: h.detail });
   return { accepted: accepted.map(strip), rejected: rejected.map(strip) };
 }
 
-$("#save").addEventListener("click", async () => {
-  $("#save").disabled = true;
+// ---------- saving: automatic ----------
+let saved = null; // { file, checked_at } of this song's saved check, once saved: later saves replace it
+let saving = null; // the save in flight
+let again = false; // something changed while saving: save once more afterwards
+let saveTimer = null;
+
+/** Save after a short pause, so a burst of ticks is one save. Only once the check has finished. */
+function saveSoon() {
+  if (source) return; // still checking: the end of the check saves
+  clearTimeout(saveTimer);
+  $("#save-msg").textContent = "Saving…";
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    void save();
+  }, 600);
+}
+
+async function save() {
+  if (saving) {
+    again = true;
+    return;
+  }
+  const forSong = song;
   $("#save-msg").textContent = "Saving…";
   const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
   const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
+  saving = getJson("/api/save", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ input, song, finals, signOffs, replace: saved ?? undefined }),
+  });
   try {
-    const { row, key, lists } = await getJson("/api/save", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ input, song, finals, signOffs }),
-    });
-    showSummary(row, key, lists);
+    const { check, key, lists } = await saving;
+    if (song !== forSong) return; // the user moved on to another song meanwhile
+    const first = !saved;
+    saved = check;
+    $("#save-msg").textContent = "Saved.";
+    if (first) showListPicker(key, lists);
   } catch (err) {
-    $("#save").disabled = false;
-    $("#save-msg").textContent = `Save failed: ${err.message}`;
+    if (song === forSong) $("#save-msg").textContent = `Couldn't save: ${err.message}`;
+  } finally {
+    saving = null;
+    if (again) {
+      again = false;
+      if (song === forSong) void save();
+    }
   }
-});
+}
 
-function showSummary(row, key, lists) {
-  show("#results", false);
-  show("#summary");
-  $("#summary-title").textContent = `${song.title} — ${song.artist}`;
-  $("#summary-table").innerHTML = services
-    .map((svc) => {
-      const st = row[svc.id];
-      const alts = (row[`${svc.id}_alts`] || "").split(" ").filter(Boolean);
-      return `<tr>
-      <th>${esc(svc.name)}</th>
-      <td><span class="badge ${esc(st)}">${esc(st)}</span></td>
-      <td>${link(row[`${svc.id}_url`], svc.showOnly ? "search" : "link")}${alts.length ? ` <span class="hint">+ ${alts.map((u, i) => link(u, `alt ${i + 1}`)).join(" ")}</span>` : ""}</td>
-    </tr>`;
-    })
-    .join("");
-  $("#summary-msg").textContent = "";
-  // Favorite it or put it in a list right away, without going to the Song list.
-  mountListPicker($("#summary-lists"), {
+/** Favorite it or put it in a list right away, without going to the Song list. */
+function showListPicker(key, lists) {
+  show("#check-lists");
+  mountListPicker($("#check-lists"), {
     key,
     title: "Favorite, or add to a list",
     lists,
     onError: (err) => {
-      $("#summary-msg").textContent = `Couldn't change the lists: ${err.message}`;
+      $("#save-msg").textContent = `Couldn't change the lists: ${err.message}`;
     },
   });
 }
@@ -350,7 +373,6 @@ window.addEventListener("recheck", (e) => {
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     syncClear();
     show("#songs", false);
-    show("#summary", false);
     pickSong(s);
   });
 });
@@ -361,7 +383,9 @@ window.addEventListener("recheck", (e) => {
 let build = null;
 function safeToReload() {
   const busy =
-    !$("#results").hidden || // a check in progress or ticks not saved yet
+    source || // a check in progress
+    saving ||
+    saveTimer || // a change not saved yet
     !$("#songs").hidden || // picking a song
     !$("#list-pop").hidden ||
     !$("#list-name-form").hidden ||

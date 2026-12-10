@@ -9,7 +9,7 @@ _Last updated: 2026-12-09_
 ## Now
 
 - GUI: double-click `start-gui.bat`, or `npm run gui` (http://localhost:5178/). Runs under `node --watch-path=src` (no `--env-file` flag; the server loads `.env` itself, see PLAN): server changes restart it automatically (no manual restart; the browser opens only on the first start, see `src/core/launch.ts`). The page reloads itself on code changes: it polls `/api/build` (server start id + `web/` file mtimes) every 2 s and reloads when idle, or shows an "updated, Reload" bar when that would lose something (a check on screen, the song picker, a menu, typed text). search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). The user has saved songs through it, so the check flow works in a browser.
-- Tabs: **Add song** (one search box, title and artist in any order → pick → check → saved automatically when the check ends, even with no hits; tick changes re-save, replacing that check (`/api/save` `replace`); only touched cards record hit decisions → ★ Favorite and Add to list buttons next to the title (the list button names the song's lists; menu from `web/listpicker.js` without its Favorite box); no "Saved" text) and **Song list** (`#list`, `web/songlist.js`): one row per saved song (its latest check; older checks stay in the CSV), refreshes itself when saved data changes (polls `/api/version` every 4 s while visible; skips while a popover, armed delete or naming form is open), sort, text filter, per-service status filter. ☆ favorites (sorted first, toggleable), named lists ("Show" picks all / favorites / one list; New list, Rename, Delete list), list tags on each song (click to show that list). Row buttons on hover/focus: add to lists (popover: ★ Favorite, list checkboxes, new list; `web/listpicker.js`, shared with the after-save summary), check again, delete. View settings kept in localStorage. Songs no venue has (and YouTube not a confirmed yes) are faded. Favorites and lists hold songs (by song key), not service versions, and live in the store; deleting a song's last check takes it off them. Built 2026-12-09; not yet seen in a browser.
+- Tabs: **Look up song** (one search box, title and artist in any order → pick → check → saved automatically when the check ends, even with no hits; tick changes re-save, replacing that check (`/api/save` `replace`); only touched cards record hit decisions → ★ Favorite and Add to list buttons next to the title (the list button names the song's lists; menu from `web/listpicker.js` without its Favorite box); no "Saved" text) and **Song list** (`#list`, `web/songlist.js`): one row per saved song (its latest check; older checks stay in the CSV), refreshes itself when saved data changes (polls `/api/version` every 4 s while visible; skips while a popover, armed delete or naming form is open), sort, text filter, per-service status filter. ☆ favorites (sorted first, toggleable), named lists ("Show" picks all / favorites / one list; New list, Rename, Delete list), list tags on each song (click to show that list). Row buttons on hover/focus: add to lists (popover: ★ Favorite, list checkboxes, new list; `web/listpicker.js`, shared with the after-save summary), check again, delete. View settings kept in localStorage. Songs no venue has (and YouTube not a confirmed yes) are faded. Favorites and lists hold songs (by song key), not service versions, and live in the store; deleting a song's last check takes it off them. Built 2026-12-09; not yet seen in a browser.
 - **Remembered sign-offs** (`src/core/store.ts`, `out/store.json`): saving also records which hits were accepted (preferred first) and rejected, per song and service. Re-checking a song fills those in, puts earlier accepted hits first, tags hits that weren't there before as "new", and shows "Last saved <date>: <status>" per card; the song picker tags songs checked before. YouTube keeps only its verdict. The CLI doesn't use the store. Built 2026-12-09; not yet tried in a browser.
 - Statuses: `yes` / `maybe` / `unavailable` (listed but not singable yet: KaraFun "Not yet available") / `no` / `error`.
 - Nav shows today's API usage (`out/usage.json`, per Pacific day): YouTube searches and units of 10,000, MusicBrainz requests and rate-limited count. The first day (2026-12-09) only counts from 11:35 AM PT, so it says "since 11:35 AM".
@@ -28,8 +28,7 @@ Next, in order:
 
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
 2. User tries the Song list: favorites, lists, row buttons.
-3. User tries a pasted list (Add song → "Paste a list instead").
-4. Phase 2 leftovers, if wanted: file upload, CSV/Markdown export of the table.
+3. User tries Import… (paste or file → verify → look up) and the Song list exports.
 
 ## Phase 0: Setup
 
@@ -72,12 +71,12 @@ Next, in order:
 
 ## Phase 2: A list
 
-- [x] List input: paste (`web/batch.js`); optionally saved as a named list
-- [x] Batch resolve: MusicBrainz top match per line, no confirming; "check on its own" to pick another; skip songs already saved (default on)
+- [x] List input: Import… dialog, paste or file (`web/batch.js`, parsing in `web/exchange.js`); optionally saved as a named list
+- [x] Batch resolve and verify: every line looked up first; pick another candidate, edit and re-find, or leave out; unsure matches flagged (`sure` = `lineTier` 0); saved songs not re-checked unless ticked
 - [x] Batch checks: one song at a time; MusicBrainz requests spaced 1.1 s apart server-wide (`makeThrottle` in `core/http.ts`)
 - [x] Table view while it runs; per-cell accept/reject happens in the Song list / single check instead
-- [ ] File upload
-- [ ] CSV/Markdown export
+- [x] File import (text, CSV, Markdown tables)
+- [x] CSV/Markdown export of the Song list (what's shown)
 
 ## Blockers
 

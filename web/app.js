@@ -363,23 +363,16 @@ async function loadUsage() {
 }
 void loadUsage();
 
-// ---------- paste a list (web/batch.js) ----------
-function showBatch(on) {
-  show("#search", !on);
-  show("#batch", on);
-  if (on) {
-    stopCheck();
-    show("#songs", false);
-    show("#results", false);
-    $("#batch-form textarea").focus();
-  } else $("#search-form input[name=q]").focus();
-}
-$("#to-batch").addEventListener("click", () => showBatch(true));
-$("#to-single").addEventListener("click", () => showBatch(false));
+// ---------- import a list (web/batch.js) ----------
+// When a list starts, its progress takes the place of the one-song search.
+window.addEventListener("kq:batch", () => {
+  stopCheck();
+  show("#songs", false);
+  show("#results", false);
+});
 window.addEventListener("kq:usage", () => void loadUsage());
-// "check on its own" on a batch line: the normal search, to pick a different song
+// "check on its own" on an imported line: the normal search, to pick a different song
 window.addEventListener("kq:search", (e) => {
-  showBatch(false);
   $("#search-form input[name=q]").value = e.detail;
   syncClear();
   $("#search-form").requestSubmit();
@@ -391,8 +384,6 @@ window.addEventListener("recheck", (e) => {
   void servicesReady.then(() => {
     location.hash = ""; // back to the Check view
     if (batchRunning()) return; // one check at a time
-    show("#batch", false);
-    show("#search");
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     syncClear();
@@ -410,8 +401,9 @@ function safeToReload() {
     stopStream || // a check in progress
     saving ||
     saveTimer || // a change not saved yet
-    batchRunning() || // a pasted list being checked
-    (!$("#batch").hidden && $("#batch-table").innerHTML !== "") || // a pasted list's results on screen
+    batchRunning() || // an imported list being looked up
+    (!$("#batch").hidden && $("#batch-table").innerHTML !== "") || // an imported list's results on screen
+    $("#import-dialog").open ||
     !$("#songs").hidden || // picking a song
     !$("#list-pop").hidden ||
     !$("#check-pop").hidden ||

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineQuery, queryWords, rankForLine } from "../src/resolve/musicbrainz.ts";
+import { lineQuery, queryWords, lineTier, rankForLine } from "../src/resolve/musicbrainz.ts";
 import type { Song } from "../src/core/types.ts";
 
 const s = (title: string, artist: string, recordings = 1): Song => ({ title, artist, recordings });
@@ -49,4 +49,15 @@ test("rankForLine: 'the' and joining words don't spoil the artist match", () => 
 test("rankForLine: title only keeps MusicBrainz grouping order (most recordings first)", () => {
   const groups = [s("Jolene", "Dolly Parton", 62), s("Jolene", "Zac Brown Band", 2)];
   assert.deepEqual(titles(rankForLine("jolene", groups)), ["Jolene — Dolly Parton", "Jolene — Zac Brown Band"]);
+});
+
+test("lineTier: title and artist both there = 0; bare title = 1; extra words = 2; title missing = 3", () => {
+  const jolene = { title: "Jolene", artist: "Dolly Parton" };
+  assert.equal(lineTier("jolene dolly parton", jolene), 0);
+  assert.equal(lineTier("Dolly Parton - Jolene", jolene), 0);
+  assert.equal(lineTier("jolene", jolene), 1);
+  assert.equal(lineTier("jolene the white stripes", jolene), 2);
+  assert.equal(lineTier("dolly parton 9 to 5", jolene), 3);
+  assert.equal(lineTier("losing my religion rem", { title: "Losing My Religion", artist: "R.E.M." }), 0);
+  assert.equal(lineTier("highway to hell acdc", { title: "Highway to Hell", artist: "AC/DC" }), 0);
 });

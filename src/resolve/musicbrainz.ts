@@ -91,16 +91,24 @@ const words = (s: string) => norm(s).split(" ").filter(Boolean);
  * artist's ("jolene dolly parton" → Jolene by Dolly Parton, not a cover titled "Jolene (Dolly Parton)").
  * Then songs whose title is the whole line, then the rest. Within a tier, more recordings first.
  */
-export function rankForLine(line: string, songs: Song[]): Song[] {
+/**
+ * How well a song matches a line: 0 = every title word is in the line and every other word is the artist's;
+ * 1 = the line is just the title; 2 = the title is there but other words aren't the artist's; 3 = title words missing.
+ */
+export function lineTier(line: string, s: Pick<Song, "title" | "artist">): number {
   const input = new Set(words(line.replace(/[&]/g, " and ")));
-  const tier = (s: Song) => {
-    const tw = words(coreTitle(s.title));
-    if (!tw.length || !tw.every((w) => input.has(w))) return 3;
-    const artist = new Set(words(coreArtist(s.artist)));
-    const rest = [...input].filter((w) => !tw.includes(w) && !OPTIONAL.has(w) && w !== "the");
-    if (!rest.length) return 1;
-    return rest.every((w) => artist.has(w)) ? 0 : 2;
-  };
+  const tw = words(coreTitle(s.title));
+  if (!tw.length || !tw.every((w) => input.has(w))) return 3;
+  const aw = words(coreArtist(s.artist));
+  // "REM" for "R.E.M.", "acdc" for "AC/DC": the artist's name run together counts too.
+  const artist = new Set([...aw, aw.join("")]);
+  const rest = [...input].filter((w) => !tw.includes(w) && !OPTIONAL.has(w) && w !== "the");
+  if (!rest.length) return 1;
+  return rest.every((w) => artist.has(w)) ? 0 : 2;
+}
+
+export function rankForLine(line: string, songs: Song[]): Song[] {
+  const tier = (s: Song) => lineTier(line, s);
   return songs
     .map((s, i) => ({ s, i, t: tier(s) }))
     .toSorted((a, b) => a.t - b.t || a.i - b.i)

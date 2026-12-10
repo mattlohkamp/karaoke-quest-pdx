@@ -5,7 +5,8 @@
 // API:
 //   GET  /api/services                         service list, in column order
 //   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
-//                                              (key: its song key; inList: it has a saved check;
+//                                              (key: its song key; sure: title and artist both match the line;
+//                                              inList: it has a saved check;
 //                                              checkedAt: when the user last saved it, if the store knows)
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
@@ -33,7 +34,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { resolveLine } from "./resolve/musicbrainz.ts";
+import { lineTier, resolveLine } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import {
   buildRow,
@@ -69,6 +70,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/icons.js": ["icons.js", "text/javascript; charset=utf-8"],
   "/check.js": ["check.js", "text/javascript; charset=utf-8"],
   "/batch.js": ["batch.js", "text/javascript; charset=utf-8"],
+  "/exchange.js": ["exchange.js", "text/javascript; charset=utf-8"],
 };
 
 // A fresh id per server start: `npm run gui` restarts the server whenever src/ changes.
@@ -189,6 +191,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       songs.map((s) => ({
         ...s,
         key: songKey(s),
+        sure: lineTier(q, s) === 0,
         inList: listed.has(songKey(s)),
         checkedAt: store.get(USER, s)?.decidedAt,
       })),

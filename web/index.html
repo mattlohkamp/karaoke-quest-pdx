@@ -13,7 +13,7 @@
       <h1>karaoke-quest-pdx</h1>
       <p>Can I sing it in Portland?</p>
       <nav>
-        <a href="#" data-view="check">Add song</a>
+        <a href="#" data-view="check">Look up song</a>
         <a href="#list" data-view="list">Song list</a>
         <span class="usage hint">
           <span
@@ -48,40 +48,71 @@
             </span>
           </label>
           <button type="submit">Search</button>
-          <button id="to-batch" type="button" class="link-button">Paste a list instead</button>
+          <button id="import-open" type="button" title="Look up a list of songs: paste them or load a file">
+            Import…
+          </button>
         </form>
       </section>
 
       <section id="batch" hidden>
-        <form id="batch-form" autocomplete="off">
-          <label class="batch-lines"
-            >Songs <span class="hint">(one per line: title, and the artist if you know it)</span>
-            <textarea
-              name="lines"
-              rows="8"
-              placeholder="Jolene Dolly Parton&#10;Twin Cinema New Pornographers&#10;Dancing in the Dark"
-            ></textarea>
-          </label>
-          <div class="batch-options">
-            <label
-              >Save as list <span class="hint">(optional)</span>
-              <input name="listname" placeholder="Duets night" />
-            </label>
-            <label class="check"
-              ><input type="checkbox" name="skip" checked /> Skip songs already in my song list</label
-            >
-            <button id="batch-go" type="submit">Check them all</button>
-            <button id="batch-stop" type="button" hidden>Stop</button>
-            <button id="to-single" type="button" class="link-button">Back to one song</button>
-          </div>
-          <p class="hint">
-            Each line uses MusicBrainz's top match and the app's guesses, saved like a single check. A YouTube search
-            per song: a long list can use up today's YouTube searches, and the rest then show YouTube as an error.
-          </p>
-        </form>
+        <div class="title-row">
+          <h2 id="batch-title">Importing</h2>
+          <button id="batch-stop" type="button" hidden>Stop</button>
+          <button id="batch-close" type="button" hidden>Done</button>
+        </div>
         <p id="batch-msg" class="hint" role="status"></p>
         <table id="batch-table" class="results-table batch-table"></table>
       </section>
+
+      <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title">
+        <form id="import-form" autocomplete="off">
+          <div class="dialog-head">
+            <h2 id="import-title">Import songs</h2>
+            <button id="import-close" type="button" class="clear" aria-label="Close" title="Close (Esc)">✕</button>
+          </div>
+          <div id="import-step-input">
+            <label class="batch-lines"
+              >Songs <span class="hint">(one per line: title, and the artist if you know it)</span>
+              <textarea
+                name="lines"
+                rows="10"
+                placeholder="Jolene Dolly Parton&#10;Twin Cinema New Pornographers&#10;Dancing in the Dark"
+              ></textarea>
+            </label>
+            <div class="batch-file">
+              <button id="batch-load" type="button">Choose file…</button>
+              <input
+                id="batch-file"
+                type="file"
+                accept=".txt,.csv,.md,.markdown,text/plain,text/csv,text/markdown"
+                hidden
+              />
+              <span class="hint">text (one song per line), or CSV / Markdown with Song and Artist columns</span>
+            </div>
+          </div>
+          <div id="import-step-verify" hidden>
+            <p class="hint">
+              Check the matches. Pick another from the list, or leave a line out; edit a line to search it again. Songs
+              you already have aren't checked again unless you tick them.
+            </p>
+            <div class="verify-wrap"><table id="verify-table" class="results-table verify-table"></table></div>
+          </div>
+          <p id="import-msg" class="hint" role="status"></p>
+          <div class="dialog-actions">
+            <label class="list-name"
+              >Save as list <span class="hint">(optional)</span> <input name="listname" placeholder="Duets night"
+            /></label>
+            <span class="spacer"></span>
+            <button id="import-back" type="button" hidden>Back</button>
+            <button id="import-find" type="submit">Find songs</button>
+            <button id="import-go" type="button" hidden disabled>Look up songs</button>
+          </div>
+          <p class="hint">
+            Each song looked up is one YouTube search: a long list can use up today's (~100), and the rest then show
+            YouTube as an error.
+          </p>
+        </form>
+      </dialog>
 
       <section id="songs" hidden>
         <h2>Which song do you mean?</h2>
@@ -143,6 +174,10 @@
         </label>
         <label class="check"><input id="fav-first" type="checkbox" checked /> Favorites first</label>
         <span id="count" class="hint" role="status"></span>
+        <span class="export" title="Download the songs shown (with the current Show, filter and sort)">
+          Export <button id="export-csv" type="button">CSV</button
+          ><button id="export-md" type="button">Markdown</button>
+        </span>
       </div>
       <div class="table-wrap">
         <table id="list-table" class="results-table">

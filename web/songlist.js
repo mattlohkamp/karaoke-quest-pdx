@@ -10,6 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 };
 
 import { LIST_PLUS, REFRESH, STAR, STAR_FILLED, TRASH } from "/icons.js";
+import { exportTable, toCsv, toMarkdown } from "/exchange.js";
 
 let services = []; // [{ id, name }] in column order
 let rows = []; // every saved check, each with song_key
@@ -267,6 +268,39 @@ function refresh() {
   renderTools();
   renderBody();
 }
+
+// ---------- export: the songs shown, as CSV or Markdown ----------
+function download(text, ext, type) {
+  const list = prefs.show === "fav" ? "favorites" : (currentList()?.name ?? "");
+  const name = ["karaoke-songs", list, new Date().toLocaleDateString("en-CA")]
+    .filter(Boolean)
+    .join("-")
+    .replace(/[\\/:*?"<>|]+/g, "")
+    .replace(/\s+/g, "-");
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.${ext}` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportRows(links) {
+  const list = visibleRows();
+  const opts = { favorite: isFav, listNames: (k) => listsOf(k).map((p) => p.name), links };
+  return { list, table: exportTable(list, services, opts) };
+}
+$("#export-csv").addEventListener("click", () => {
+  // The BOM tells Excel it's UTF-8.
+  download(`\uFEFF${toCsv(exportRows(true).table)}`, "csv", "text/csv;charset=utf-8");
+});
+$("#export-md").addEventListener("click", () => {
+  const { list, table } = exportRows(false);
+  const first = 4; // Song, Artist, Favorite, Lists; then one column per service
+  // A status links to its page (or search) at that service, as in the table.
+  const link = (r, c) => {
+    const s = services[c - first];
+    return s ? safeUrl(list[r][`${s.id}_url`]) : "";
+  };
+  download(toMarkdown(table, link), "md", "text/markdown;charset=utf-8");
+});
 
 // ---------- two-click buttons (delete a song, delete a list) ----------
 function arm(b, label) {

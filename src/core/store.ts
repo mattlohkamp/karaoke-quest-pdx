@@ -183,8 +183,10 @@ export class JsonStore implements Store {
     return this.update(user, (u) => {
       const p = u.playlists?.find((x) => x.id === id);
       if (!p) return false;
-      const rest = p.songs.filter((k) => k !== key);
-      p.songs = on ? [...rest, key] : rest;
+      // Adding a song that's already there keeps its place (a pasted list re-adds songs it skipped).
+      if (on) {
+        if (!p.songs.includes(key)) p.songs = [...p.songs, key];
+      } else p.songs = p.songs.filter((k) => k !== key);
       return true;
     });
   }

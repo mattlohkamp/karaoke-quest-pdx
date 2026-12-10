@@ -5,7 +5,8 @@
 // API:
 //   GET  /api/services                         service list, in column order
 //   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
-//                                              (checkedAt: when the user last saved that song)
+//                                              (key: its song key; inList: it has a saved check;
+//                                              checkedAt: when the user last saved it, if the store knows)
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
 //   POST /api/save  { input, song, finals, signOffs, replace? }
@@ -66,6 +67,8 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
   "/listpicker.js": ["listpicker.js", "text/javascript; charset=utf-8"],
   "/icons.js": ["icons.js", "text/javascript; charset=utf-8"],
+  "/check.js": ["check.js", "text/javascript; charset=utf-8"],
+  "/batch.js": ["batch.js", "text/javascript; charset=utf-8"],
 };
 
 // A fresh id per server start: `npm run gui` restarts the server whenever src/ changes.
@@ -176,10 +179,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const q = url.searchParams.get("q")?.trim() ?? "";
     if (!q) return json(res, 400, { error: "q is required" });
     const songs = await resolveLine(q);
+    // In the Song list = has a saved check (the store only knows songs saved since it was added).
+    const listed = new Set(
+      readResults().map((r) => songKey({ title: r.song_title ?? "", artist: r.song_artist ?? "" })),
+    );
     return json(
       res,
       200,
-      songs.map((s) => ({ ...s, checkedAt: store.get(USER, s)?.decidedAt })),
+      songs.map((s) => ({
+        ...s,
+        key: songKey(s),
+        inList: listed.has(songKey(s)),
+        checkedAt: store.get(USER, s)?.decidedAt,
+      })),
     );
   }
 

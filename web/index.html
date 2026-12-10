@@ -48,7 +48,39 @@
             </span>
           </label>
           <button type="submit">Search</button>
+          <button id="to-batch" type="button" class="link-button">Paste a list instead</button>
         </form>
+      </section>
+
+      <section id="batch" hidden>
+        <form id="batch-form" autocomplete="off">
+          <label class="batch-lines"
+            >Songs <span class="hint">(one per line: title, and the artist if you know it)</span>
+            <textarea
+              name="lines"
+              rows="8"
+              placeholder="Jolene Dolly Parton&#10;Twin Cinema New Pornographers&#10;Dancing in the Dark"
+            ></textarea>
+          </label>
+          <div class="batch-options">
+            <label
+              >Save as list <span class="hint">(optional)</span>
+              <input name="listname" placeholder="Duets night" />
+            </label>
+            <label class="check"
+              ><input type="checkbox" name="skip" checked /> Skip songs already in my song list</label
+            >
+            <button id="batch-go" type="submit">Check them all</button>
+            <button id="batch-stop" type="button" hidden>Stop</button>
+            <button id="to-single" type="button" class="link-button">Back to one song</button>
+          </div>
+          <p class="hint">
+            Each line uses MusicBrainz's top match and the app's guesses, saved like a single check. A YouTube search
+            per song: a long list can use up today's YouTube searches, and the rest then show YouTube as an error.
+          </p>
+        </form>
+        <p id="batch-msg" class="hint" role="status"></p>
+        <table id="batch-table" class="results-table batch-table"></table>
       </section>
 
       <section id="songs" hidden>

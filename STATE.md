@@ -28,7 +28,8 @@ Next, in order:
 
 1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
 2. User tries the Song list: favorites, lists, row buttons.
-3. Phase 2: list input and batch checks (watch the YouTube quota: ~100 searches/day).
+3. User tries a pasted list (Add song → "Paste a list instead").
+4. Phase 2 leftovers, if wanted: file upload, CSV/Markdown export of the table.
 
 ## Phase 0: Setup
 
@@ -71,10 +72,11 @@ Next, in order:
 
 ## Phase 2: A list
 
-- [ ] List input (paste or file)
-- [ ] Batch resolve and confirm
-- [ ] Batch checks with concurrency limits and cache
-- [ ] Table view with per-cell accept/reject
+- [x] List input: paste (`web/batch.js`); optionally saved as a named list
+- [x] Batch resolve: MusicBrainz top match per line, no confirming; "check on its own" to pick another; skip songs already saved (default on)
+- [x] Batch checks: one song at a time; MusicBrainz requests spaced 1.1 s apart server-wide (`makeThrottle` in `core/http.ts`)
+- [x] Table view while it runs; per-cell accept/reject happens in the Song list / single check instead
+- [ ] File upload
 - [ ] CSV/Markdown export
 
 ## Blockers

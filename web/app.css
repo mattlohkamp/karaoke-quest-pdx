@@ -125,7 +125,9 @@ button[type="submit"] {
   /* About half the page wide, not the whole row. */
   flex: 0 1 32rem;
 }
-#search-form input {
+#search-form input,
+#batch-form input:not([type="checkbox"]),
+#batch-form textarea {
   font: inherit;
   font-weight: normal;
   padding: 0.45rem 0.6rem;
@@ -738,4 +740,62 @@ body:has(> main#view-list:not([hidden])) > header {
 .title-action.on {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+/* Add song: paste a list */
+#search-form .link-button,
+.batch-options .link-button {
+  align-self: center;
+}
+.batch-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: 40rem;
+}
+.batch-lines textarea {
+  resize: vertical;
+}
+.batch-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin-top: 0.75rem;
+}
+.batch-options label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.batch-options label.check {
+  align-self: center;
+}
+.batch-table {
+  margin-top: 0.5rem;
+}
+.batch-table td.nowrap {
+  white-space: nowrap;
+}
+.batch-state.error {
+  color: var(--error, #f87171);
+}
+.batch-state.saved {
+  color: var(--yes, #4ade80);
+}
+.batch-table tr.no-hits td:not(:last-child) {
+  opacity: 0.45;
+}
+.batch-state.notfound {
+  color: var(--muted);
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
 }

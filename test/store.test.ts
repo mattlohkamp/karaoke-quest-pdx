@@ -127,8 +127,8 @@ test("playlists: create, add/remove songs, rename, delete; names are cleaned and
     assert.throws(() => store.createPlaylist("local", "   "), /needs a name/);
     assert.ok(store.setInPlaylist("local", p.id, "a", true));
     assert.ok(store.setInPlaylist("local", p.id, "b", true));
-    assert.ok(store.setInPlaylist("local", p.id, "a", true)); // already in: moves to the end, no duplicate
-    assert.deepEqual(store.lists("local").playlists[0].songs, ["b", "a"]);
+    assert.ok(store.setInPlaylist("local", p.id, "a", true)); // already in: keeps its place, no duplicate
+    assert.deepEqual(store.lists("local").playlists[0].songs, ["a", "b"]);
     store.setInPlaylist("local", p.id, "b", false);
     assert.deepEqual(store.lists("local").playlists[0].songs, ["a"]);
     assert.equal(store.setInPlaylist("local", "nope", "a", true), false);

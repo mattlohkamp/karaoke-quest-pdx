@@ -24,6 +24,8 @@ Needs Node 23.6+. Run `npm install` once.
 3. Results come in per service. Tick the versions that really are this song; ★ marks your preferred one. "None of these" marks a service `no`.
 4. It's saved by itself once every service has answered, even when nobody has the song; changes you make afterwards update that save. Next to the song's title: ★ Favorite, and a button to add it to lists.
 
+**A list of songs:** on Add song, "Paste a list instead". One song per line (list numbers and bullets are fine). Each line takes MusicBrainz's top match and is checked and saved like a single song, with the app's guesses. Name a list to put them all in it (optional). Songs already in your song list are skipped unless you untick that box. Lines MusicBrainz can't find are marked "not found" and not saved; "check on its own" opens a line in the normal search, to pick a different match. Each song checked is one YouTube search, so a long list can use up the day's ~100; YouTube then shows `error` for the rest.
+
 **Song list** (the tab at the top, or http://localhost:5178/#list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
 
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".

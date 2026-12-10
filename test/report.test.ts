@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { buildRow, deleteResults, fillDerived, readResults, writeCsv, type Final } from "../src/core/report.ts";
 import { parseCsv } from "../src/core/csv.ts";
 import { firstStart } from "../src/core/launch.ts";
+import { makeThrottle } from "../src/core/http.ts";
 import { quotaDay, readUsage, recordRequest, usageSummary } from "../src/core/usage.ts";
 import type { Hit, Service } from "../src/core/types.ts";
 
@@ -173,4 +174,18 @@ test("firstStart: true once per launch id, false on restarts, true again for a n
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("makeThrottle: calls start at least the gap apart, in order", async () => {
+  const wait = makeThrottle(40);
+  const t0 = Date.now();
+  const starts: number[] = [];
+  await Promise.all(
+    [1, 2, 3].map(async () => {
+      await wait();
+      starts.push(Date.now() - t0);
+    }),
+  );
+  assert.ok(starts[0] < 20, `first call shouldn't wait (${starts[0]} ms)`);
+  assert.ok(starts[1] >= 35 && starts[2] >= 75, `spaced out: ${starts.join(", ")} ms`);
 });

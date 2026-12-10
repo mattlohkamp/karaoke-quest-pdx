@@ -4,8 +4,9 @@
 
 import { mountListPicker, post } from "/listpicker.js";
 import { LIST_PLUS, STAR, STAR_FILLED } from "/icons.js";
+import { MAX_SHOWN, applyResult, newCard, saveCheck, statusOf, streamCheck } from "/check.js";
+import { batchRunning } from "/batch.js";
 
-const MAX_SHOWN = 10;
 const $ = (sel) => document.querySelector(sel);
 
 /** @type {{id:string,name:string,sameAs?:string,showOnly?:boolean}[]} */
@@ -13,7 +14,7 @@ let services = [];
 // What the user typed. One line now: it goes in `title` (the CSV's input_title); `artist` stays empty.
 let input = { title: "", artist: "" };
 let song = null;
-let source = null; // EventSource for the running check
+let stopStream = null; // stops the running check, while one runs
 /** Per checker id: { result, accepted: number[] (order = preference), touched: boolean } */
 let cards = new Map();
 
@@ -91,10 +92,8 @@ $("#search-form").addEventListener("submit", async (e) => {
 
 // ---------- step 2: check every service ----------
 function stopCheck() {
-  if (source) {
-    source.close();
-    source = null;
-  }
+  stopStream?.();
+  stopStream = null;
 }
 
 function pickSong(s) {
@@ -107,52 +106,28 @@ function pickSong(s) {
   show("#song-actions", false);
   closeSongPop();
   cards = new Map();
-  for (const svc of services) if (!svc.sameAs) cards.set(svc.id, { result: null, accepted: [], touched: false });
+  for (const svc of services) if (!svc.sameAs) cards.set(svc.id, newCard());
   renderCards();
 
   stopCheck();
-  source = new EventSource(`/api/check?${new URLSearchParams({ song: JSON.stringify(s) })}`);
-  source.addEventListener("result", (e) => {
-    const r = JSON.parse(e.data);
-    const c = cards.get(r.serviceId);
-    if (!c) return;
-    c.result = r;
-    const shown = r.hits.slice(0, MAX_SHOWN);
-    const decided = shown.some((h) => h.decision);
-    // Earlier decisions first (the server put earlier accepted hits first, preferred first),
-    // then the app's guess for anything not decided before: likely ("yes") hits accepted, best first.
-    c.accepted = [
-      ...shown.flatMap((h, i) => (h.decision === "accepted" ? [i] : [])),
-      ...shown.flatMap((h, i) => (!h.decision && h.match === "yes" ? [i] : [])),
-    ];
-    c.touched = decided;
-    renderCards();
+  stopStream = streamCheck(s, {
+    onResult(r) {
+      const c = cards.get(r.serviceId);
+      if (!c) return;
+      applyResult(c, r);
+      renderCards();
+    },
+    onDone() {
+      stopStream = null;
+      void loadUsage();
+      // Every search is recorded, even when no venue has the song.
+      void save();
+    },
+    onError() {
+      stopStream = null;
+      $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
+    },
   });
-  source.addEventListener("done", () => {
-    stopCheck();
-    void loadUsage();
-    // Every search is recorded, even when no venue has the song.
-    void save();
-  });
-  source.addEventListener("error", () => {
-    if (!source) return;
-    stopCheck();
-    $("#save-msg").textContent = "Lost the connection to the app. Is it still running?";
-  });
-}
-
-/**
- * Status after sign-off. Ticked hits decide: any singable → yes, only "not yet available" ones → unavailable.
- * With nothing ticked, an untouched card keeps the service's guess (maybe / unavailable); a touched one is no.
- */
-function statusOf(c) {
-  const r = c.result;
-  if (!r) return "checking";
-  if (r.status === "error") return "error";
-  if (!r.hits.length) return "no";
-  const shown = r.hits.slice(0, MAX_SHOWN);
-  if (c.accepted.length) return c.accepted.some((i) => !shown[i].unavailable) ? "yes" : "unavailable";
-  return c.touched ? "no" : r.status;
 }
 
 function renderCards() {
@@ -237,33 +212,11 @@ $("#cards").addEventListener("click", (e) => {
 });
 
 // ---------- step 3: save ----------
-function finalOf(c) {
-  const r = c.result;
-  const shown = r.hits.slice(0, MAX_SHOWN);
-  const [preferred, ...alternates] = c.accepted.map((i) => shown[i]);
-  const status = statusOf(c);
-  // An untouched card with nothing ticked: link the best guess, as the CLI does.
-  if (!c.accepted.length && (status === "maybe" || status === "unavailable"))
-    return { status, preferred: shown[0], alternates: [], searchUrl: r.searchUrl, note: r.note };
-  return { status, preferred, alternates, searchUrl: r.searchUrl, note: r.note };
-}
 
 /**
  * What to remember: ticked hits accepted (preferred first), the other shown hits rejected.
  * An untouched card with nothing ticked is still the app's guess, so nothing is decided about its hits.
  */
-function signOffOf(c) {
-  const r = c.result;
-  if (!r || r.status === "error") return { accepted: [], rejected: [] };
-  const shown = r.hits.slice(0, MAX_SHOWN);
-  const accepted = c.accepted.map((i) => shown[i]);
-  // Only the user's own changes are decisions. An untouched card is the app's guess: saved as the status, but not
-  // remembered as accepted/rejected hits (or every unreviewed guess would come back as if the user had chosen it).
-  if (!c.touched) return { accepted: [], rejected: [] };
-  const rejected = shown.filter((_, i) => !c.accepted.includes(i));
-  const strip = (h) => ({ title: h.title, artist: h.artist, url: h.url, detail: h.detail });
-  return { accepted: accepted.map(strip), rejected: rejected.map(strip) };
-}
 
 // ---------- saving: automatic ----------
 let saved = null; // { file, checked_at } of this song's saved check, once saved: later saves replace it
@@ -273,7 +226,7 @@ let saveTimer = null;
 
 /** Save after a short pause, so a burst of ticks is one save. Only once the check has finished. */
 function saveSoon() {
-  if (source) return; // still checking: the end of the check saves
+  if (stopStream) return; // still checking: the end of the check saves
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -287,13 +240,7 @@ async function save() {
     return;
   }
   const forSong = song;
-  const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
-  const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
-  saving = getJson("/api/save", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ input, song, finals, signOffs, replace: saved ?? undefined }),
-  });
+  saving = saveCheck({ input, song, cards, replace: saved });
   try {
     const { check, key, lists } = await saving;
     if (song !== forSong) return; // the user moved on to another song meanwhile
@@ -416,11 +363,36 @@ async function loadUsage() {
 }
 void loadUsage();
 
+// ---------- paste a list (web/batch.js) ----------
+function showBatch(on) {
+  show("#search", !on);
+  show("#batch", on);
+  if (on) {
+    stopCheck();
+    show("#songs", false);
+    show("#results", false);
+    $("#batch-form textarea").focus();
+  } else $("#search-form input[name=q]").focus();
+}
+$("#to-batch").addEventListener("click", () => showBatch(true));
+$("#to-single").addEventListener("click", () => showBatch(false));
+window.addEventListener("kq:usage", () => void loadUsage());
+// "check on its own" on a batch line: the normal search, to pick a different song
+window.addEventListener("kq:search", (e) => {
+  showBatch(false);
+  $("#search-form input[name=q]").value = e.detail;
+  syncClear();
+  $("#search-form").requestSubmit();
+});
+
 // ---------- check again (from the Song list's refresh button) ----------
 window.addEventListener("recheck", (e) => {
   const { input: inp, song: s } = e.detail;
   void servicesReady.then(() => {
     location.hash = ""; // back to the Check view
+    if (batchRunning()) return; // one check at a time
+    show("#batch", false);
+    show("#search");
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");
     syncClear();
@@ -435,9 +407,11 @@ window.addEventListener("recheck", (e) => {
 let build = null;
 function safeToReload() {
   const busy =
-    source || // a check in progress
+    stopStream || // a check in progress
     saving ||
     saveTimer || // a change not saved yet
+    batchRunning() || // a pasted list being checked
+    (!$("#batch").hidden && $("#batch-table").innerHTML !== "") || // a pasted list's results on screen
     !$("#songs").hidden || // picking a song
     !$("#list-pop").hidden ||
     !$("#check-pop").hidden ||

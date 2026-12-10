@@ -7,10 +7,26 @@ import { recordRequest } from "./usage.ts";
 export const USER_AGENT = "karaoke-quest-pdx/0.1 ( https://github.com/mattlohkamp/karaoke-quest-pdx )";
 const TIMEOUT_MS = 15_000;
 
+/**
+ * Space out requests to an API: each call waits for its turn, at least `gapMs` after the previous one started.
+ * MusicBrainz allows about 1 request per second per IP; a pasted list would otherwise fire them back to back.
+ */
+export function makeThrottle(gapMs: number): () => Promise<void> {
+  let next = 0;
+  return async () => {
+    const now = Date.now();
+    const at = Math.max(now, next);
+    next = at + gapMs;
+    if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  };
+}
+const THROTTLES: Record<string, () => Promise<void>> = { MusicBrainz: makeThrottle(1100) };
+
 /** Errors carry only the host, never the full URL (which may hold an API key). */
 export async function request(url: string, label: string, headers: Record<string, string> = {}): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     let res: Response;
+    await THROTTLES[label]?.();
     try {
       res = await fetch(url, {
         headers: { "User-Agent": USER_AGENT, ...headers },

@@ -1,4 +1,4 @@
-// Song list view (#list): every saved song as a table, one row per song (its latest check), refreshed by itself
+// Song list view (/song-list): every saved song as a table, one row per song (its latest check), refreshed by itself
 // when the saved data changes. Favorites (☆) sort first unless turned off; "Show" picks all songs, favorites, or one
 // named list. Click a header to sort; filter by text and per-service status. Row buttons (show on hover or
 // keyboard focus): add to lists, check again (a "recheck" event that app.js handles), delete (two clicks).
@@ -63,9 +63,12 @@ function say(msg) {
   $("#count").textContent = msg;
 }
 
-// ---------- views (#list ↔ add song) ----------
+// ---------- views: /look-up-song and /song-list (the server redirects / to /look-up-song) ----------
+const LIST_PATH = "/song-list";
 function route() {
-  const onList = location.hash === "#list";
+  // Old links: /#list → /song-list.
+  if (location.hash === "#list") history.replaceState(null, "", LIST_PATH);
+  const onList = location.pathname === LIST_PATH;
   $("#view-check").hidden = onList;
   $("#view-list").hidden = !onList;
   document
@@ -73,7 +76,16 @@ function route() {
     .forEach((a) => a.classList.toggle("current", (a.dataset.view === "list") === onList));
   if (onList) void load();
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("popstate", route);
+// The tabs switch views without reloading the page (new tab / middle click still work as links).
+document.querySelectorAll("nav a[data-view]").forEach((a) =>
+  a.addEventListener("click", (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (location.pathname !== a.pathname) history.pushState(null, "", a.pathname);
+    route();
+  }),
+);
 
 // ---------- data ----------
 async function load({ quiet = false } = {}) {

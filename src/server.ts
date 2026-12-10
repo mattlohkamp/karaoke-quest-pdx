@@ -2,6 +2,7 @@
 //   npm run gui                 start it and open the page in your default browser
 //   npm run gui -- --no-open    start it without opening a browser
 // npm run gui watches src/ and restarts the server when a file changes; the browser opens only on the first start.
+// Pages: /look-up-song and /song-list (the same page, one view each); / redirects to /look-up-song.
 // API:
 //   GET  /api/services                         service list, in column order
 //   GET  /api/songs?q=                         MusicBrainz candidates for one line of title and artist words, any order
@@ -62,7 +63,9 @@ const USER = LOCAL_USER;
 
 // Only these files are served: no path handling, so no path traversal.
 const STATIC: Record<string, [file: string, type: string]> = {
-  "/": ["index.html", "text/html; charset=utf-8"],
+  // The page's two views each have their own path; "/" redirects to the first (see handle).
+  "/look-up-song": ["index.html", "text/html; charset=utf-8"],
+  "/song-list": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
@@ -160,6 +163,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", `http://${HOST}`);
   const path = url.pathname;
 
+  if (req.method === "GET" && path === "/") {
+    res.writeHead(302, { Location: `/look-up-song${url.search}` });
+    return res.end();
+  }
   if (req.method === "GET" && STATIC[path]) {
     const [file, type] = STATIC[path];
     return send(res, 200, readFileSync(join(ROOT, "web", file), "utf8"), type);

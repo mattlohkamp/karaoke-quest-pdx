@@ -382,7 +382,9 @@ window.addEventListener("kq:search", (e) => {
 window.addEventListener("recheck", (e) => {
   const { input: inp, song: s } = e.detail;
   void servicesReady.then(() => {
-    location.hash = ""; // back to the Check view
+    // back to Look up song
+    history.pushState(null, "", "/look-up-song");
+    window.dispatchEvent(new PopStateEvent("popstate"));
     if (batchRunning()) return; // one check at a time
     input = inp;
     $("#search-form input[name=q]").value = [inp.title, inp.artist].filter(Boolean).join(" ");

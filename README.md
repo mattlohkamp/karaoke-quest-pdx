@@ -17,7 +17,7 @@ Search for a song, confirm which one you mean, and see whether you can sing it a
 
 Needs Node 23.6+. Run `npm install` once.
 
-**In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/ and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). It restarts itself when the code in `src/` changes, so a page refresh always shows the latest version. Then:
+**In your browser:** double-click `start-gui.bat` (Windows), or run `npm run gui`. Either starts the app on http://localhost:5178/look-up-song and opens it (`npm run gui -- --no-open` to skip that; `PORT=<n>` for another port). It restarts itself when the code in `src/` changes, so a page refresh always shows the latest version. Then:
 
 1. On **Look up song**, type the title, and the artist if you know it, in one box, in any order: `jolene dolly parton`, `springsteen dancing in the dark`. A bare title works too, but with the artist the right song comes first.
 2. Pick the right song from the MusicBrainz matches.
@@ -28,7 +28,7 @@ Needs Node 23.6+. Run `npm install` once.
 
 **Export:** on the Song list, Export CSV or Markdown downloads the songs shown (current Show, filter and sort): song, artist, favorite, lists, a status per venue (CSV adds each venue's link; in Markdown the status is the link), and the date checked.
 
-**Song list** (the tab at the top, or http://localhost:5178/#list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
+**Song list** (the tab at the top, or http://localhost:5178/song-list) shows every saved song as a table, with its latest check: click a column header to sort, type to filter, pick a status under a service to show only those.
 
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
 - "Show" picks all songs, your favorites, or one of your lists. "New list" makes a list; pick a list to rename or delete it (its songs stay saved).

@@ -13,8 +13,8 @@
       <h1>karaoke-quest-pdx</h1>
       <p>Can I sing it in Portland?</p>
       <nav>
-        <a href="#" data-view="check">Look up song</a>
-        <a href="#list" data-view="list">Song list</a>
+        <a href="/look-up-song" data-view="check">Look up song</a>
+        <a href="/song-list" data-view="list">Song list</a>
         <span class="usage hint">
           <span
             id="yt-usage"
@@ -32,9 +32,9 @@
       <section id="search">
         <form id="search-form" autocomplete="off">
           <label
-            >Song <span class="hint">(title, and the artist if you know it, in any order)</span>
+            ><span class="hint">Title, and the artist if you know it, in any order</span>
             <span class="search-box">
-              <input name="q" type="search" required placeholder="Jolene Dolly Parton" />
+              <input name="q" type="search" required placeholder="Jolene Dolly Parton" aria-label="Song" />
               <button
                 id="q-clear"
                 type="button"

@@ -154,7 +154,7 @@ test("usage: counts per API per Pacific day, rate-limited separately, resets on 
     recordRequest("MusicBrainz", true, file, late);
     recordRequest("MusicBrainz", false, file, late);
     const u = usageSummary(file, late);
-    assert.deepEqual(u.youtube, { requests: 2, limited: 0, units: 200, limit: 10_000 });
+    assert.deepEqual(u.youtube, { requests: 2, limited: 0, limit: 100 });
     assert.deepEqual(u.musicbrainz, { requests: 2, limited: 1 });
     assert.deepEqual(readUsage(file, next).apis, {});
     recordRequest("YouTube", false, file, next);

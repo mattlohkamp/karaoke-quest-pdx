@@ -531,8 +531,10 @@ async function loadUsage() {
       ? `since ${new Date(since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
       : "today";
     const y = $("#yt-usage");
-    y.textContent = `YouTube ${period}: ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString()} / ${yt.limit.toLocaleString()} units`;
-    y.classList.toggle("warn", yt.units >= yt.limit * 0.8);
+    y.textContent = `YouTube ${period}: ${yt.requests} / ${yt.limit} searches`;
+    // Nearing the day's limit: yellow from 60%, red from 85%.
+    y.classList.toggle("warn", yt.requests >= yt.limit * 0.6 && yt.requests < yt.limit * 0.85);
+    y.classList.toggle("bad", yt.requests >= yt.limit * 0.85);
     const m = $("#mb-usage");
     m.textContent = `MusicBrainz: ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? ` · ${mb.limited} rate-limited` : ""}`;
     m.classList.toggle("warn", mb.limited > 0);

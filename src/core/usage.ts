@@ -8,8 +8,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { OUT_DIR } from "./report.ts";
 
-export const YT_DAILY_UNITS = 10_000;
-export const YT_SEARCH_COST = 100; // search.list, the only YouTube call we make
+// The default quota is 10,000 units a day; search.list (the only YouTube call we make) costs 100: 100 searches.
+export const YT_DAILY_SEARCHES = 100;
 const FILE = join(OUT_DIR, "usage.json");
 
 export type Counter = { requests: number; limited: number };
@@ -21,7 +21,8 @@ export type Usage = { day: string; since?: string; apis: Record<string, Counter>
 export type UsageSummary = {
   day: string;
   since?: string;
-  youtube: Counter & { units: number; limit: number };
+  /** `limit`: searches a day. */
+  youtube: Counter & { limit: number };
   musicbrainz: Counter;
   apis: Record<string, Counter>;
 };
@@ -72,7 +73,7 @@ export function usageSummary(file = FILE, at = new Date()): UsageSummary {
   return {
     day: u.day,
     ...(u.since ? { since: u.since } : {}),
-    youtube: { ...yt, units: yt.requests * YT_SEARCH_COST, limit: YT_DAILY_UNITS },
+    youtube: { ...yt, limit: YT_DAILY_SEARCHES },
     musicbrainz: u.apis.MusicBrainz ?? zero,
     apis: u.apis,
   };

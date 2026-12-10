@@ -83,7 +83,7 @@ async function checkAll(song: Song): Promise<Map<string, Result>> {
     ? `Since ${new Date(since).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })} PT`
     : "Today";
   console.log(
-    `  (${period}, by this app: YouTube ${yt.requests} search${yt.requests === 1 ? "" : "es"} · ${yt.units.toLocaleString("en-US")} / ${yt.limit.toLocaleString("en-US")} units;` +
+    `  (${period}, by this app: YouTube ${yt.requests} search${yt.requests === 1 ? "" : "es"} of ${yt.limit};` +
       ` MusicBrainz ${mb.requests} request${mb.requests === 1 ? "" : "s"}${mb.limited ? `, ${mb.limited} rate-limited` : ""})`,
   );
   return new Map(results.map((r) => [r.serviceId, r]));

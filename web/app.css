@@ -94,6 +94,7 @@ button[type=submit], #save, #again { background: var(--accent); color: var(--acc
 .hits input { accent-color: var(--accent); }
 .hit-actions { display: flex; gap: 0.4rem; align-items: center; flex-shrink: 0; font-size: 0.9rem; }
 .likely { color: var(--yes); font-size: 0.7em; vertical-align: middle; }
+.tag { font-size: 0.75em; padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
 .star { border: none; background: none; padding: 0 0.15rem; font-size: 1.05rem; color: var(--line); line-height: 1; }
 .star.pref { color: var(--accent); }
 .none { align-self: start; font-size: 0.85rem; padding: 0.2rem 0.6rem; }

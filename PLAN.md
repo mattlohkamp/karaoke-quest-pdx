@@ -62,7 +62,6 @@ GUI (browser) ⇄ local Node server
 
 ## Open decisions
 
-- **Store format.** JSON file vs SQLite.
 - **Services with more than one songbook** (e.g. Baby Ketten public vs private rooms). One column with per-songbook detail, or one column per songbook? Leaning: one column, status = best of the two, detail shows which songbook(s) have it.
 
 ## Phases
@@ -116,6 +115,7 @@ Not being built now, but avoid choices that block it:
 - **2026-12-09: GUI is plain HTML/JS, no framework.** `src/server.ts` (node:http, localhost only, no dependencies) serves `web/` and a small JSON API; service results stream to the page as Server-Sent Events. Keeps the no-build-step setup. Saving logic (`src/core/report.ts`) is shared with the CLI. Revisit if the Phase 2 table gets complicated.
 - **2026-12-09: YouTube stores no API data, so nothing ever needs refreshing.** The required part of a result is whether a service has the song. Links and a preferred version are nice to have. For YouTube, the list of videos is shown live so the user can confirm a match, but what's saved is only the verdict (`yes`/`no`) and our own search link (`youtube.com/results?search_query=...`); never video ids, links or titles (see Lessons → YouTube: caching rule). In code: `showOnly: true` on the checker. Preferred version + fallbacks stays for the other services; a name the user types themselves would also be fine to store.
 - **2026-12-09: No headless browser needed so far.** All four non-YouTube services answer plain HTTP (three JSON APIs, KaraFun HTML). Keep Playwright out of Phase 0 setup; add it only if a service later needs it.
+- **2026-12-09: Store is a JSON file behind an interface.** `out/store.json`, via `Store` in `src/core/store.ts` (only the server touches it). No dependencies, readable by eye; swap in SQLite or a hosted database behind the same interface when it outgrows a file. Keyed by user (`local` for now), then song (normalized artist + full title, so a different MusicBrainz recording of the same song still matches), then service. Holds personal choices only: per hit (its URL, else normalized title/artist/detail) accepted or rejected, the accepted order (preferred first), the final status. The CSV stays the readable log of every save; the store is what the GUI reads back. Saving counts as sign-off: ticked hits are accepted and the other shown hits rejected, except on a card left untouched with nothing ticked (the app's guess, not a decision).
 - **2026-12-09: Possible hosted service later.** Users register and keep personal song lists per service. Not in scope now; see *Future direction*.
 - **2026-12-09: Scraping is expected.** Plan for a headless browser. Starting suggestion: TypeScript/Node + Playwright or Puppeteer. Not a hard rule.
 

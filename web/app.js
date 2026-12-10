@@ -23,6 +23,7 @@ function link(u, text) {
   const href = safeUrl(u);
   return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : "";
 }
+function day(iso) { return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); }
 function show(id, on = true) { $(id).hidden = !on; }
 async function getJson(url, opts) {
   const r = await fetch(url, opts);
@@ -52,6 +53,7 @@ $("#search-form").addEventListener("submit", async (e) => {
       <li><button type="button" data-i="${i}">
         <strong>${esc(s.title)}</strong> — ${esc(s.artist)}
         <span class="hint">${esc((s.firstDate ?? "").slice(0, 4))}${s.recordings ? ` · ${s.recordings} recording${s.recordings === 1 ? "" : "s"}` : ""}</span>
+        ${s.checkedAt ? `<span class="tag" title="Your earlier choices will be filled in">checked ${esc(day(s.checkedAt))}</span>` : ""}
       </button></li>`).join("");
     list.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => pickSong(songs[Number(b.dataset.i)])));
   } catch (err) {
@@ -79,8 +81,15 @@ function pickSong(s) {
     const c = cards.get(r.serviceId);
     if (!c) return;
     c.result = r;
-    // Start from the app's guess: likely ("yes") hits accepted, best first.
-    c.accepted = r.hits.slice(0, MAX_SHOWN).flatMap((h, i) => (h.match === "yes" ? [i] : []));
+    const shown = r.hits.slice(0, MAX_SHOWN);
+    const decided = shown.some((h) => h.decision);
+    // Earlier decisions first (the server put earlier accepted hits first, preferred first),
+    // then the app's guess for anything not decided before: likely ("yes") hits accepted, best first.
+    c.accepted = [
+      ...shown.flatMap((h, i) => (h.decision === "accepted" ? [i] : [])),
+      ...shown.flatMap((h, i) => (!h.decision && h.match === "yes" ? [i] : [])),
+    ];
+    c.touched = decided;
     renderCards();
   });
   source.addEventListener("done", () => {
@@ -130,12 +139,13 @@ function renderCards() {
     else if (!r.hits.length) body = `<p class="hint">Not found.</p>`;
     else {
       const shown = r.hits.slice(0, MAX_SHOWN);
+      const remembered = shown.some((h) => h.decision);
       body = `<ul class="hits">${shown.map((h, i) => {
         const on = c.accepted.includes(i);
         const pref = c.accepted[0] === i;
         return `<li class="${on ? "on" : ""}${h.unavailable ? " unavailable" : ""}">
           <label><input type="checkbox" data-svc="${esc(svc.id)}" data-i="${i}" ${on ? "checked" : ""}>
-            <span>${h.match === "yes" ? `<span class="likely" title="Likely match">●</span> ` : ""}${esc(h.title)} <span class="hint">— ${esc(h.artist)}${h.detail ? ` · ${esc(h.detail)}` : ""}</span></span></label>
+            <span>${h.match === "yes" ? `<span class="likely" title="Likely match">●</span> ` : ""}${remembered && !h.decision ? `<span class="tag" title="Not there when you last saved this song">new</span> ` : ""}${esc(h.title)} <span class="hint">— ${esc(h.artist)}${h.detail ? ` · ${esc(h.detail)}` : ""}</span></span></label>
           <span class="hit-actions">
             ${on ? `<button type="button" class="star ${pref ? "pref" : ""}" data-svc="${esc(svc.id)}" data-i="${i}" title="${pref ? "Preferred" : "Make preferred"}" aria-pressed="${pref}">★</button>` : ""}
             ${link(h.url, "open")}
@@ -145,8 +155,10 @@ function renderCards() {
       ${r.hits.length > shown.length ? `<p class="hint">${r.hits.length - shown.length} more not shown.</p>` : ""}
       <button type="button" class="none" data-svc="${esc(svc.id)}">None of these</button>`;
     }
+    const last = r?.remembered;
     return `<article class="card">
       <header><h3>${esc(svc.name)}</h3><span class="badge ${st}">${st}</span></header>
+      ${last ? `<p class="hint remembered">Last saved ${esc(day(last.decidedAt))}: <span class="badge ${esc(last.status)}">${esc(last.status)}</span>${r.hits.some((h) => h.decision) ? " · your choices are filled in" : ""}</p>` : ""}
       ${body}
       <footer>
         ${r?.searchUrl ? link(r.searchUrl, `Search on ${svc.name}`) : ""}
@@ -192,15 +204,31 @@ function finalOf(c) {
   return { status, preferred, alternates, searchUrl: r.searchUrl, note: r.note };
 }
 
+/**
+ * What to remember: ticked hits accepted (preferred first), the other shown hits rejected.
+ * An untouched card with nothing ticked is still the app's guess, so nothing is decided about its hits.
+ */
+function signOffOf(c) {
+  const r = c.result;
+  if (!r || r.status === "error") return { accepted: [], rejected: [] };
+  const shown = r.hits.slice(0, MAX_SHOWN);
+  const accepted = c.accepted.map((i) => shown[i]);
+  const decided = c.touched || accepted.length > 0;
+  const rejected = decided ? shown.filter((_, i) => !c.accepted.includes(i)) : [];
+  const strip = (h) => ({ title: h.title, artist: h.artist, url: h.url, detail: h.detail });
+  return { accepted: accepted.map(strip), rejected: rejected.map(strip) };
+}
+
 $("#save").addEventListener("click", async () => {
   $("#save").disabled = true;
   $("#save-msg").textContent = "Saving…";
   const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
+  const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
   try {
     const { file, row } = await getJson("/api/save", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ input, song, finals }),
+      body: JSON.stringify({ input, song, finals, signOffs }),
     });
     showSummary(row, file);
   } catch (err) {

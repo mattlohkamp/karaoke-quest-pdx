@@ -3,9 +3,11 @@
 //   npm run gui -- --no-open    start it without opening a browser
 // API:
 //   GET  /api/services                         service list, in column order
-//   GET  /api/songs?title=&artist=             MusicBrainz candidates
-//   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done"
-//   POST /api/save  { input, song, finals }    append the CSV row; returns { file, row }
+//   GET  /api/songs?title=&artist=             MusicBrainz candidates (checkedAt: when the user last saved that song)
+//   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
+//                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
+//   POST /api/save  { input, song, finals, signOffs }
+//                                              append the CSV row and remember the sign-off; returns { file, row }
 //   GET  /api/results                          every saved row (all out/results*.csv files)
 //   GET  /api/usage                            today's request counts per API (YouTube quota day: midnight Pacific)
 
@@ -18,11 +20,15 @@ import { resolveSong } from "./resolve/musicbrainz.ts";
 import { SERVICES } from "./services/index.ts";
 import { buildRow, fillDerived, readResults, runCheck, writeCsv, type Final } from "./core/report.ts";
 import { usageSummary } from "./core/usage.ts";
-import { isDerived, type Checker, type Song, type Status } from "./core/types.ts";
+import { applyMemory, JsonStore, LOCAL_USER, type SignOff } from "./core/store.ts";
+import { isDerived, type Checker, type Hit, type Song, type Status } from "./core/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 5178;
 const HOST = "127.0.0.1";
+const store = new JsonStore();
+// One local user for now; a hosted version would take it from the session.
+const USER = LOCAL_USER;
 
 // Only these files are served: no path handling, so no path traversal.
 const STATIC: Record<string, [file: string, type: string]> = {
@@ -55,6 +61,19 @@ function parseSong(v: unknown): Song {
 
 const STATUSES: Status[] = ["yes", "maybe", "unavailable", "no", "error"];
 
+/** Only the fields the store needs, as strings: the body comes from the page. */
+function parseHits(v: unknown): Hit[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((h) => h && typeof h.title === "string" && typeof h.artist === "string").map((h) => ({
+    title: h.title,
+    artist: h.artist,
+    url: typeof h.url === "string" ? h.url : undefined,
+    detail: typeof h.detail === "string" ? h.detail : undefined,
+    match: "yes" as const,
+    score: 0,
+  }));
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", `http://${HOST}`);
   const path = url.pathname;
@@ -74,15 +93,17 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const title = url.searchParams.get("title")?.trim() ?? "";
     const artist = url.searchParams.get("artist")?.trim() ?? "";
     if (!title) return json(res, 400, { error: "title is required" });
-    return json(res, 200, await resolveSong(title, artist));
+    const songs = await resolveSong(title, artist);
+    return json(res, 200, songs.map((s) => ({ ...s, checkedAt: store.get(USER, s)?.decidedAt })));
   }
 
   if (req.method === "GET" && path === "/api/check") {
     const song = parseSong(JSON.parse(url.searchParams.get("song") ?? "null"));
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
     const checkers = SERVICES.filter((s): s is Checker => !isDerived(s));
+    const memory = store.get(USER, song);
     await Promise.all(checkers.map(async (c) => {
-      const r = await runCheck(c, song);
+      const r = applyMemory(await runCheck(c, song), memory?.services[c.id]);
       if (!res.writableEnded) res.write(`event: result\ndata: ${JSON.stringify(r)}\n\n`);
     }));
     res.write("event: done\ndata: {}\n\n");
@@ -109,6 +130,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     fillDerived(SERVICES, finals);
     const row = buildRow(SERVICES, input, song, finals);
     const file = writeCsv(row);
+    const signOffs: Record<string, SignOff> = {};
+    for (const s of SERVICES) {
+      if (isDerived(s)) continue; // follows its source
+      const so = body.signOffs?.[s.id];
+      signOffs[s.id] = {
+        status: finals.get(s.id)!.status,
+        accepted: parseHits(so?.accepted),
+        rejected: parseHits(so?.rejected),
+        showOnly: s.showOnly,
+      };
+    }
+    store.record(USER, song, signOffs);
     return json(res, 200, { file: relative(ROOT, file), row });
   }
 

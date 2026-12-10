@@ -43,6 +43,10 @@ body {
   background: var(--bg);
   color: var(--text);
 }
+/* Room for the scrollbar on every view, so the header doesn't shift when one view scrolls and the other doesn't. */
+html {
+  scrollbar-gutter: stable;
+}
 header,
 main {
   max-width: 1100px;
@@ -647,9 +651,8 @@ button.list-tag:hover {
   padding: 0.25rem 0.6rem;
 }
 
-/* The Song list has a column per venue: give it (and the header above it, so their edges line up) more room. */
-main#view-list,
-body:has(> main#view-list:not([hidden])) > header {
+/* The Song list has a column per venue: it gets more room. The header above keeps its width on every view. */
+main#view-list {
   max-width: 1600px;
 }
 

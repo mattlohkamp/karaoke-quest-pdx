@@ -355,6 +355,37 @@ window.addEventListener("recheck", (e) => {
   });
 });
 
+// ---------- reload when the app's code changes ----------
+// The server's build id changes when it restarts (src/ changed) or a page file changes. Reload by ourselves when
+// nothing would be lost; otherwise (a check on screen, typing, a menu open) offer a Reload button instead.
+let build = null;
+function safeToReload() {
+  const busy =
+    !$("#results").hidden || // a check in progress or ticks not saved yet
+    !$("#songs").hidden || // picking a song
+    !$("#list-pop").hidden ||
+    !$("#list-name-form").hidden ||
+    // typing something (an empty box just has the cursor in it, as the search box does on load)
+    (document.activeElement?.matches?.("input, textarea") && document.activeElement.value !== "");
+  return !busy;
+}
+async function checkBuild() {
+  if (document.hidden) return;
+  try {
+    const b = (await (await fetch("/api/build")).json()).build;
+    if (build === null) build = b;
+    else if (b !== build) {
+      if (safeToReload()) location.reload();
+      else show("#updated");
+    }
+  } catch {
+    // server restarting: try again next time
+  }
+}
+setInterval(() => void checkBuild(), 2000);
+void checkBuild();
+$("#updated-reload").addEventListener("click", () => location.reload());
+
 // ---------- start ----------
 const servicesReady = getJson("/api/services")
   .then((s) => {

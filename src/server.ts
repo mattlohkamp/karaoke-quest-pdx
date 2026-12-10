@@ -11,6 +11,8 @@
 //   POST /api/save  { input, song, finals, signOffs }
 //                                              append the CSV row and remember the sign-off; returns { file, row, key, lists }
 //   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
+//   GET  /api/build                            { build }: changes when the server restarts or a page file changes
+//                                              (the page reloads itself; see web/app.js)
 //   GET  /api/version                          { version }: changes whenever saved results, favorites or lists change
 //   GET  /api/lists                            { favorites: [songKey], playlists: [{ id, name, songs: [songKey] }] }
 //   POST /api/favorite { key, on }             star or unstar a song; these POSTs all return the lists
@@ -62,6 +64,14 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
   "/listpicker.js": ["listpicker.js", "text/javascript; charset=utf-8"],
 };
+
+// A fresh id per server start: `npm run gui` restarts the server whenever src/ changes.
+const BOOT = Date.now().toString(36);
+/** Changes when the code changes: this server's start, plus the page files' modification times. */
+function buildVersion(): string {
+  const web = Object.values(STATIC).map(([f]) => statSync(join(ROOT, "web", f)).mtimeMs);
+  return `${BOOT}:${web.join(",")}`;
+}
 
 function send(res: ServerResponse, code: number, body: string, type = "application/json; charset=utf-8") {
   res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
@@ -242,6 +252,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   if (req.method === "GET" && path === "/api/lists") return json(res, 200, store.lists(USER));
   if (req.method === "GET" && path === "/api/version") return json(res, 200, { version: dataVersion() });
+  if (req.method === "GET" && path === "/api/build") return json(res, 200, { build: buildVersion() });
 
   if (req.method === "POST" && LIST_ROUTES.has(path)) {
     const body: unknown = JSON.parse(await readBody(req));

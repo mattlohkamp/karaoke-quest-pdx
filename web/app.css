@@ -707,3 +707,27 @@ body:has(> main#view-list:not([hidden])) > header {
   min-width: 0;
   padding-right: 2rem;
 }
+
+/* "The app was updated" bar (web/app.js checkBuild), when reloading by itself would lose something */
+.updated {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.6rem 0.5rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 0.9rem;
+}
+.updated[hidden] {
+  display: none;
+}
+.updated button {
+  padding: 0.2rem 0.8rem;
+}

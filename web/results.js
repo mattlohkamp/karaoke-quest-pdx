@@ -10,6 +10,8 @@ let rows = [];
 let sort = { key: "checked_at", dir: -1 }; // newest first
 const statusFilter = {}; // service id → status ("" = any)
 let shown = []; // rows as last rendered, for the delete buttons
+// Lucide "trash-2" (https://lucide.dev, ISC license), inline so there's no icon dependency.
+const TRASH = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
 let armed = null; // { button, timer }: a delete button clicked once, waiting for the second click
 
 function esc(s) {
@@ -147,7 +149,7 @@ function renderBody() {
                 if (c.action) {
                   const n = latest ? rows.filter((x) => songKey(x) === songKey(r)).length : 1;
                   const what = n > 1 ? `all ${n} checks of “${r.song_title}”` : `this check of “${r.song_title}”`;
-                  return `<td><button type="button" class="delete" data-i="${i}" title="Delete ${esc(what)}" aria-label="Delete ${esc(what)}">✕</button></td>`;
+                  return `<td><button type="button" class="delete" data-i="${i}" title="Delete ${esc(what)}" aria-label="Delete ${esc(what)}">${TRASH}</button></td>`;
                 }
                 if (c.key === "checked_at") return `<td class="nowrap hint">${esc(when(r.checked_at))}</td>`;
                 if (!c.status) return `<td>${esc(r[c.key])}</td>`;
@@ -181,7 +183,7 @@ function disarm() {
   if (!armed) return;
   clearTimeout(armed.timer);
   armed.button.classList.remove("armed");
-  armed.button.textContent = "✕";
+  armed.button.innerHTML = TRASH;
   armed = null;
 }
 
@@ -192,7 +194,7 @@ $("#results-table").addEventListener("click", async (e) => {
   if (armed?.button !== b) {
     disarm();
     b.classList.add("armed");
-    b.textContent = "Delete?";
+    b.innerHTML = `${TRASH} Delete?`;
     armed = { button: b, timer: setTimeout(disarm, 4000) };
     return;
   }

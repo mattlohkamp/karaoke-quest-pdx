@@ -477,14 +477,24 @@ nav a.current {
   font-weight: 600;
 }
 
+/* Inline SVG icons (Lucide): text-sized, drawn in the text color */
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+}
+
 /* Results: delete button, armed after the first click */
 .results-table button.delete {
   border: none;
   background: none;
   color: var(--muted);
-  padding: 0.1rem 0.4rem;
+  padding: 0.15rem 0.4rem;
   font-size: 0.85rem;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 .results-table button.delete:hover,
 .results-table button.delete:focus-visible {

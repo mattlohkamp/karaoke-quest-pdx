@@ -6,7 +6,7 @@ Unified karaoke search for songs to sing in Portland, OR.
 
 Search for a song, confirm which one you mean, and see whether you can sing it at each service, with a link where possible:
 
-- Baby Ketten Klub
+- Baby Ketten Klub (private rooms)
 - Punchbowl Social
 - Voicebox Lounge
 - KaraFun

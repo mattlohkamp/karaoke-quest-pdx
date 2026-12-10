@@ -4,21 +4,25 @@ Progress through [PLAN.md](PLAN.md). Update this when starting or finishing a ta
 
 Status key: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-10 · version 0.32.1 (semver; see CHANGELOG.md)_
 
 ## Now
 
 - GUI: double-click `start-gui.bat`, or `npm run gui` (http://localhost:5178/). Runs under `node --watch-path=src` (no `--env-file` flag; the server loads `.env` itself, see PLAN): server changes restart it automatically (no manual restart; the browser opens only on the first start, see `src/core/launch.ts`). The page reloads itself on code changes: it polls `/api/build` (server start id + `web/` file mtimes) every 2 s and reloads when idle, or shows an "updated, Reload" bar when that would lose something (a check on screen, the song picker, a menu, typed text). search → pick song → results stream in per service → tick/★ → save a CSV row (same as the CLI, `npm start`). The user has saved songs through it, so the check flow works in a browser.
-- Tabs: **Look up song** (one search box, title and artist in any order → pick → check → saved automatically when the check ends, even with no hits; tick changes re-save, replacing that check (`/api/save` `replace`); only touched cards record hit decisions → ★ Favorite and Add to list buttons next to the title (the list button names the song's lists; menu from `web/listpicker.js` without its Favorite box); no "Saved" text) and **Song list** (`#list`, `web/songlist.js`): one row per saved song (its latest check; older checks stay in the CSV), refreshes itself when saved data changes (polls `/api/version` every 4 s while visible; skips while a popover, armed delete or naming form is open), sort, text filter, per-service status filter. ☆ favorites (sorted first, toggleable), named lists ("Show" picks all / favorites / one list; New list, Rename, Delete list), list tags on each song (click to show that list). Row buttons on hover/focus: add to lists (popover: ★ Favorite, list checkboxes, new list; `web/listpicker.js`, shared with the after-save summary), check again, delete. View settings kept in localStorage. Songs no venue has (and YouTube not a confirmed yes) are faded. Favorites and lists hold songs (by song key), not service versions, and live in the store; deleting a song's last check takes it off them. Built 2026-12-09; not yet seen in a browser.
+- Routes: **/look-up-song** (landing; `/` redirects) and **/song-list**. Look up song: one search box (title and artist in any order, or a pasted MusicBrainz recording link) → pick (album shown) → check → saved automatically; the search hides while a result is on screen (Done returns). A song's check reopens at `/look-up-song/<artist>/<title>` without checking again; `?search=` keeps the search. Import… (paste or file → verify → look up, optionally into a named list).
+- Song list (`web/songlist.js`): one row per song, fixed column widths. Song, Artist, Checked sort; a venue's heading toggles "only songs it has" (yes). Text filter; "N shown of M total" + Show all songs. Show: All songs / your lists / New list… (inline name box). The whole state is in the address (`list`, `q`, `sort`, `<venue>=yes`, `favs=off`). Row checkboxes (shift-click, header box) → Add to list…, Remove from list, Check again (batch run on Look up song), Delete… (confirm dialog; Undo kept in sessionStorage until the tab closes). Rows nobody has (yes/maybe; "requested" doesn't count) are faded. Export CSV/Markdown.
+- Matching: a venue artist naming the song's album counts as the artist (soundtracks: "The Little Mermaid (1989 film)"); with nothing matching at a venue, exact-title versions by others come back as maybe, "other artist".
 - **Remembered sign-offs** (`src/core/store.ts`, `out/store.json`): saving also records which hits were accepted (preferred first) and rejected, per song and service. Re-checking a song fills those in, puts earlier accepted hits first, tags hits that weren't there before as "new", and shows "Last saved <date>: <status>" per card; the song picker tags songs checked before. YouTube keeps only its verdict. The CLI doesn't use the store. Built 2026-12-09; not yet tried in a browser.
 - Statuses: `yes` / `maybe` / `unavailable` (listed but not singable yet: a KaraFun suggestion, "Not yet available"; shown as "requested", counts as not having it) / `no` / `error`.
 - Nav shows today's API usage (`out/usage.json`, per Pacific day): YouTube searches out of 100 a day (yellow from 60, red from 85), MusicBrainz requests and rate-limited count. The first day (2026-12-09) only counts from 11:35 AM PT, so it says "since 11:35 AM".
 
-## Handoff (2026-12-09, end of session)
+## Handoff (2026-12-10, end of session)
 
-Start a session by double-clicking `start-claude.bat` (git pull, claude update, claude). Claude Code session history doesn't follow the folder rename (karaoke-quest → karaoke-quest-pdx), so start from this file and PLAN.md.
+Start a session by double-clicking `start-claude.bat` (git pull, claude update, claude), then start from this file, PLAN.md (Decisions) and CHANGELOG.md.
 
 Setup that's done: GitHub repo `mattlohkamp/karaoke-quest-pdx` (pushes go through the Bitwarden SSH agent and may ask for approval); Google Cloud project `karaoke-quest-pdx` with a YouTube Data API v3 key in the local `.env` (git-ignored; on another PC, make a key the same way or copy `.env` over).
+
+Versioning: semver from v0.32.1 (tagged). Feature/behavior change → minor, fix/polish → patch, docs-only → no bump. Bump package.json (and package-lock.json's root entries) and CHANGELOG.md with each change; the page gets the version only in `<meta name="version">`.
 
 Open questions for the user:
 
@@ -26,9 +30,8 @@ Open questions for the user:
 
 Next, in order:
 
-1. User tries remembered sign-offs: save a song, check it again, see choices filled in.
-2. User tries the Song list: favorites, lists, row buttons.
-3. User tries Import… (paste or file → verify → look up) and the Song list exports.
+1. Songs checked before 2026-12-10's matching changes (album as artist, other-artist fallback, "requested") keep their old results until checked again: select them in the Song list and Check again (one YouTube search each).
+2. Capitol: recheck whether its songbook API is back.
 
 ## Phase 0: Setup
 

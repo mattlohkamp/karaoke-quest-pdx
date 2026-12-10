@@ -22,18 +22,9 @@ let shown = []; // rows as last rendered, for the row buttons
 let armed = null; // { button, timer, html }: a button clicked once, waiting for the second click
 let popKey = null; // song_key whose "add to lists" popover is open
 
-// View settings, kept across visits.
-const prefs = { show: "all", favFirst: true, ...readPrefs() };
-function readPrefs() {
-  try {
-    return JSON.parse(localStorage.getItem("songlist") ?? "{}");
-  } catch {
-    return {};
-  }
-}
-function savePrefs() {
-  localStorage.setItem("songlist", JSON.stringify(prefs));
-}
+// View settings. They live in the page address (see "the table's state in the address" below), so a link opens
+// the same table.
+const prefs = { show: "all", favFirst: true };
 
 function esc(s) {
   return String(s ?? "").replace(
@@ -75,7 +66,54 @@ function route() {
   document
     .querySelectorAll("nav a")
     .forEach((a) => a.classList.toggle("current", (a.dataset.view === "list") === onList));
-  if (onList) void load();
+  if (onList) {
+    readState();
+    void load();
+  }
+}
+
+// ---------- the table's state in the address: /song-list?list=…&q=…&sort=…&<service>=<status>&favs=off ----------
+// Defaults are left out, so plain /song-list is the plain table. Kept up to date in place (replaceState) on every
+// redraw: no Back-button step per keystroke. The Song list tab keeps the last address, like Look up song does.
+const DEFAULT_SORT = { key: "checked_at", dir: -1 };
+const STATUS_IN_URL = { unavailable: "requested" }; // the name people see
+const RESERVED = new Set(["list", "q", "sort", "favs"]);
+function readState() {
+  const u = new URLSearchParams(location.search);
+  prefs.show = u.get("list") || "all";
+  prefs.favFirst = u.get("favs") !== "off";
+  const sortParam = u.get("sort") ?? "";
+  sort = sortParam
+    ? { key: sortParam.replace(/^-/, ""), dir: sortParam.startsWith("-") ? -1 : 1 }
+    : { ...DEFAULT_SORT };
+  for (const k of Object.keys(statusFilter)) delete statusFilter[k];
+  const fromUrl = Object.fromEntries(Object.entries(STATUS_IN_URL).map(([v, label]) => [label, v]));
+  for (const [k, v] of u) {
+    if (!RESERVED.has(k) && v) statusFilter[k] = fromUrl[v] ?? v;
+  }
+  $("#filter").value = u.get("q") ?? "";
+  $("#filter-clear").hidden = !$("#filter").value;
+}
+function stateUrl() {
+  const u = new URLSearchParams();
+  if (prefs.show !== "all") u.set("list", prefs.show);
+  const q = $("#filter").value.trim();
+  if (q) u.set("q", q);
+  if (sort.key !== DEFAULT_SORT.key || sort.dir !== DEFAULT_SORT.dir)
+    u.set("sort", `${sort.dir < 0 ? "-" : ""}${sort.key}`);
+  for (const s of services) {
+    const st = statusFilter[s.id];
+    if (st) u.set(s.id, STATUS_IN_URL[st] ?? st);
+  }
+  if (!prefs.favFirst) u.set("favs", "off");
+  const qs = u.toString();
+  return qs ? `${LIST_PATH}?${qs}` : LIST_PATH;
+}
+function writeState() {
+  if (location.pathname !== LIST_PATH) return;
+  const url = stateUrl();
+  if (location.pathname + location.search !== url) history.replaceState(null, "", url);
+  $('nav a[data-view="list"]').setAttribute("href", url);
 }
 window.addEventListener("popstate", route);
 // The tabs switch views without reloading the page (new tab / middle click still work as links).
@@ -152,7 +190,7 @@ function visibleRows() {
         r.input_artist,
         when(r.checked_at),
         ...listsOf(r.song_key).map((p) => p.name),
-        ...services.map((s) => r[s.id]),
+        ...services.map((s) => statusLabel(r[s.id] ?? "")),
       ].some((v) =>
         String(v ?? "")
           .toLowerCase()
@@ -160,8 +198,9 @@ function visibleRows() {
       ),
     );
   }
-  for (const [id, st] of Object.entries(statusFilter)) {
-    if (st) list = list.filter((r) => (r[id] ?? "") === st);
+  for (const s of services) {
+    const st = statusFilter[s.id]; // only real columns (a link may name one that's gone)
+    if (st) list = list.filter((r) => (r[s.id] ?? "") === st);
   }
   const isStatus = services.some((s) => s.id === sort.key);
   const val = (r) => (isStatus ? (STATUS_RANK[r[sort.key] ?? ""] ?? 5) : String(r[sort.key] ?? "").toLowerCase());
@@ -257,6 +296,7 @@ function cell(c, r, i) {
 
 function renderBody() {
   const list = visibleRows();
+  writeState();
   shown = list;
   disarm();
   closePop();
@@ -614,7 +654,6 @@ $("#list-table").addEventListener("click", async (e) => {
   const tag = e.target.closest("button.list-tag");
   if (tag) {
     prefs.show = tag.dataset.list;
-    savePrefs();
     refresh();
     return;
   }
@@ -661,12 +700,10 @@ $("#list-table").addEventListener("change", (e) => {
 $("#show").addEventListener("change", () => {
   if ($("#show").value === NEW_LIST) return openNewList();
   prefs.show = $("#show").value;
-  savePrefs();
   refresh();
 });
 $("#fav-first").addEventListener("change", () => {
   prefs.favFirst = $("#fav-first").checked;
-  savePrefs();
   renderBody();
 });
 
@@ -706,7 +743,6 @@ $("#new-list-name").addEventListener("keydown", async (e) => {
     lists = await post("/api/playlists", { name });
     // Show the new (empty) list.
     prefs.show = lists.playlists.find((p) => !before.has(p.id))?.id ?? prefs.show;
-    savePrefs();
     closeNewList();
     refresh();
   } catch (err) {
@@ -753,7 +789,6 @@ $("#list-delete").addEventListener("click", async () => {
   try {
     lists = await post("/api/playlists/delete", { id: p.id });
     prefs.show = "all";
-    savePrefs();
     refresh();
     say(`Deleted the list “${p.name}”. Its songs are still saved.`);
   } catch (err) {

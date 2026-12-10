@@ -35,6 +35,7 @@ Needs Node 23.6+. Run `npm install` once.
 - ☆ makes a song a favorite. Favorites sort to the top unless you untick "Favorites first".
 - "Show" picks all songs (the default) or one of your lists; favorites sort first. "New list…" at the bottom of that menu turns it into a name box (Enter makes the list, ✕ or Esc goes back). Pick a list to rename or delete it (its songs stay saved).
 - Tick songs' boxes (shift-click for a range, the header box for every song shown) to act on several at once: "Add to list…" (an existing list or a new one), "Remove from" the list you're viewing, "Check again" (looks them all up again, on the Look up song tab, one YouTube search each), or "Delete…" (asks first).
+- The page address holds the table's state, so you can bookmark or share a view: `/song-list?list=<id>&q=<filter>&sort=<column>` (`-` in front for descending, e.g. `sort=-checked_at`), a status per venue column (`karafun=yes`, `youtube=requested`) and `favs=off`. Defaults are left out.
 - After a delete, "Undo" next to the song count puts the songs back (saved checks, sign-offs, favorites and places in lists), one delete at a time, until you close the tab.
 - Hover a row (or tab to it) for its buttons: add to lists, check again, delete (click twice; deletes every saved check of that song).
 - It updates by itself when something is saved elsewhere (another tab, the command line).

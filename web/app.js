@@ -1,5 +1,7 @@
-// GUI front end: search → pick the song → results stream in per service → accept/reject → save.
+// GUI front end: search → pick the song → results stream in per service → accept/reject → save → favorite / lists.
 // Plain browser JS, no build step. Talks to src/server.ts.
+
+import { mountListPicker } from "/listpicker.js";
 
 const MAX_SHOWN = 10;
 const $ = (sel) => document.querySelector(sel);
@@ -261,19 +263,19 @@ $("#save").addEventListener("click", async () => {
   const finals = Object.fromEntries([...cards].map(([id, c]) => [id, finalOf(c)]));
   const signOffs = Object.fromEntries([...cards].map(([id, c]) => [id, signOffOf(c)]));
   try {
-    const { file, row } = await getJson("/api/save", {
+    const { file, row, key, lists } = await getJson("/api/save", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ input, song, finals, signOffs }),
     });
-    showSummary(row, file);
+    showSummary(row, file, key, lists);
   } catch (err) {
     $("#save").disabled = false;
     $("#save-msg").textContent = `Save failed: ${err.message}`;
   }
 });
 
-function showSummary(row, file) {
+function showSummary(row, file, key, lists) {
   show("#results", false);
   show("#summary");
   $("#summary-title").textContent = `${song.title} — ${song.artist}`;
@@ -289,6 +291,15 @@ function showSummary(row, file) {
     })
     .join("");
   $("#summary-file").textContent = `Saved a row to ${file}.`;
+  // Favorite it or put it in a list right away, without going to the Song list.
+  mountListPicker($("#summary-lists"), {
+    key,
+    title: "Favorite, or add to a list",
+    lists,
+    onError: (err) => {
+      $("#summary-file").textContent = `Couldn't change the lists: ${err.message}`;
+    },
+  });
 }
 
 $("#again").addEventListener("click", () => {

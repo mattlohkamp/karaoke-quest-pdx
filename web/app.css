@@ -624,11 +624,13 @@ button.list-tag:hover {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
   font-size: 0.9rem;
 }
-.popover .pop-title {
+.popover .pop-title,
+.summary-lists .pop-title {
   margin: 0 0 0.4rem;
   font-weight: 600;
 }
-.popover ul {
+.popover ul,
+.summary-lists ul {
   list-style: none;
   padding: 0;
   margin: 0 0 0.5rem;
@@ -637,13 +639,15 @@ button.list-tag:hover {
   max-height: 14rem;
   overflow-y: auto;
 }
-.popover label.check {
+.popover label.check,
+.summary-lists label.check {
   display: flex;
   gap: 0.45rem;
   align-items: center;
   cursor: pointer;
 }
-.popover input[type="checkbox"] {
+.popover input[type="checkbox"],
+.summary-lists input[type="checkbox"] {
   accent-color: var(--accent);
 }
 .pop-new {
@@ -674,4 +678,25 @@ body:has(> main#view-list:not([hidden])) > header {
 .results-table .badge {
   letter-spacing: 0.02em;
   padding: 0.05rem 0.4rem;
+}
+
+/* Picker (web/listpicker.js): the favorite checkbox above the lists */
+.fav-check {
+  margin-bottom: 0.35rem;
+}
+/* After saving: the same picker, as a panel under the summary */
+.summary-lists {
+  max-width: 22rem;
+  margin: 1rem 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+#search-form label .hint {
+  font-weight: normal;
+}
+#again + a {
+  margin-left: 0.75rem;
 }

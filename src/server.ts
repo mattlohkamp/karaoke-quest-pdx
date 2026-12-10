@@ -9,7 +9,7 @@
 //   GET  /api/check?song=<json>                Server-Sent Events: one "result" per service as it finishes, then "done".
 //                                              Results carry the user's earlier decisions (core/store.ts applyMemory).
 //   POST /api/save  { input, song, finals, signOffs }
-//                                              append the CSV row and remember the sign-off; returns { file, row }
+//                                              append the CSV row and remember the sign-off; returns { file, row, key, lists }
 //   GET  /api/results                          every saved row (all out/results*.csv files), each with its song_key
 //   GET  /api/lists                            { favorites: [songKey], playlists: [{ id, name, songs: [songKey] }] }
 //   POST /api/favorite { key, on }             star or unstar a song; these POSTs all return the lists
@@ -59,6 +59,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/songlist.js": ["songlist.js", "text/javascript; charset=utf-8"],
+  "/listpicker.js": ["listpicker.js", "text/javascript; charset=utf-8"],
 };
 
 function send(res: ServerResponse, code: number, body: string, type = "application/json; charset=utf-8") {
@@ -211,7 +212,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       };
     }
     store.record(USER, song, signOffs);
-    return json(res, 200, { file: relative(ROOT, file), row });
+    return json(res, 200, { file: relative(ROOT, file), row, key: songKey(song), lists: store.lists(USER) });
   }
 
   if (req.method === "GET" && path === "/api/results") {

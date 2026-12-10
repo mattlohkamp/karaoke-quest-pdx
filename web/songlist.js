@@ -4,6 +4,8 @@
 // keyboard focus): add to lists, check again (a "recheck" event that app.js handles), delete (two clicks).
 // Plain browser JS, no build step. Favorites and lists live in the server's store, keyed by song_key.
 
+import { mountListPicker, post } from "/listpicker.js";
+
 const $ = (sel) => document.querySelector(sel);
 const STATUS_RANK = { yes: 0, maybe: 1, unavailable: 2, no: 3, error: 4, "": 5 };
 
@@ -69,16 +71,6 @@ function day(iso) {
   if (isNaN(d)) return iso;
   const thisYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) });
-}
-async function post(url, body) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data;
 }
 function say(msg) {
   $("#count").textContent = msg;
@@ -298,64 +290,33 @@ function disarm() {
   armed = null;
 }
 
-// ---------- "add to lists" popover ----------
+// ---------- "add to lists" popover (web/listpicker.js) ----------
 function openPop(b, r) {
   popKey = r.song_key;
   const pop = $("#list-pop");
-  pop.innerHTML = `
-    <p class="pop-title">Lists for “${esc(r.song_title)}”</p>
-    ${lists.playlists.length ? "" : `<p class="hint">No lists yet: name one below.</p>`}
-    <ul>${lists.playlists
-      .map(
-        (p) =>
-          `<li><label class="check"><input type="checkbox" data-list="${esc(p.id)}" ${p.songs.includes(r.song_key) ? "checked" : ""}> ${esc(p.name)}</label></li>`,
-      )
-      .join("")}</ul>
-    <form class="pop-new" autocomplete="off">
-      <input name="name" placeholder="New list…" maxlength="80" aria-label="New list name" required>
-      <button type="submit">Add</button>
-    </form>`;
+  const key = r.song_key;
+  const picker = mountListPicker(pop, {
+    key,
+    title: `“${r.song_title}”`,
+    lists,
+    onChange(l) {
+      lists = l;
+      refresh(); // tags, counts, favorite stars; this closes the popover…
+      reopenPop(key); // …so open it again on the same song
+    },
+    onError: (err) => say(`Couldn't change the lists: ${err.message}`),
+  });
   pop.hidden = false;
   const rect = b.getBoundingClientRect();
   pop.style.top = `${rect.bottom + window.scrollY + 4}px`;
   pop.style.left = `${Math.max(8, rect.right + window.scrollX - pop.offsetWidth)}px`;
-  (pop.querySelector("input[type=checkbox]") ?? pop.querySelector("input[name=name]")).focus();
+  picker.focus();
 }
 function closePop() {
   popKey = null;
   $("#list-pop").hidden = true;
 }
 
-$("#list-pop").addEventListener("change", async (e) => {
-  const box = e.target.closest("input[data-list]");
-  if (!box || !popKey) return;
-  try {
-    lists = await post("/api/playlists/songs", { id: box.dataset.list, key: popKey, on: box.checked });
-    const key = popKey;
-    refresh();
-    reopenPop(key);
-  } catch (err) {
-    box.checked = !box.checked;
-    say(`Couldn't change the list: ${err.message}`);
-  }
-});
-$("#list-pop").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const name = new FormData(e.target).get("name");
-  if (!popKey || typeof name !== "string" || !name.trim()) return;
-  const key = popKey;
-  try {
-    // New list, with this song already in it.
-    const before = new Set(lists.playlists.map((p) => p.id));
-    lists = await post("/api/playlists", { name });
-    const created = lists.playlists.find((p) => !before.has(p.id));
-    if (created) lists = await post("/api/playlists/songs", { id: created.id, key, on: true });
-    refresh();
-    reopenPop(key);
-  } catch (err) {
-    say(`Couldn't make the list: ${err.message}`);
-  }
-});
 /** After a re-render, open the popover again on the same song's button (if it's still shown). */
 function reopenPop(key) {
   const i = shown.findIndex((r) => r.song_key === key);

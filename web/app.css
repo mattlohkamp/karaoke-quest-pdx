@@ -538,9 +538,6 @@ nav a.current {
 }
 
 /* Song list: toolbar */
-.table-tools + .table-tools {
-  margin-top: 0;
-}
 .table-tools select,
 .inline-form input {
   font: inherit;

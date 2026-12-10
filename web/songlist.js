@@ -263,11 +263,13 @@ function renderBody() {
         )
         .join("")
     : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`;
+  // Only what matters: "4 songs", "2 of 4 songs" when filtered; with every check shown, "7 checks of 4 songs".
   const songs = new Set(rows.map((r) => r.song_key)).size;
+  const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+  const total = prefs.history ? rows.length : songs;
   const unit = prefs.history ? "check" : "song";
-  say(
-    `${list.length} ${unit}${list.length === 1 ? "" : "s"} shown · ${songs} song${songs === 1 ? "" : "s"} saved, ${rows.length} check${rows.length === 1 ? "" : "s"}`,
-  );
+  if (list.length < total) say(`${list.length} of ${n(total, unit)}`);
+  else say(prefs.history ? `${n(rows.length, "check")} of ${n(songs, "song")}` : n(songs, "song"));
 }
 
 function refresh() {
